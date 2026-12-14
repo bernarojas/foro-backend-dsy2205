@@ -252,6 +252,21 @@ hace lo mismo `proxy.conf.json`.
 Si un microservicio no responde, la pantalla muestra "No se pudo conectar con ms-…" y un botón para
 reintentar; los errores de validación muestran el mensaje que envió el microservicio.
 
+### Pruebas unitarias y SonarQube
+
+El FrontEnd tiene **236 pruebas unitarias con Karma y Jasmine** (archivos `*.spec.ts` junto a cada
+archivo): validaciones, interceptores, guardas, repositorios (con `HttpTestingController`), servicios y
+todas las pantallas. Desde `frontend/`, `npm run test:ci` las ejecuta en Chrome sin ventana y mide la
+cobertura, que debe ser de al menos un 80 % o el comando falla:
+
+| Sentencias | Ramas | Funciones | Líneas |
+|---|---|---|---|
+| 99,92 % | 96,21 % | 100 % | 100 % |
+
+El análisis estático se hace con **SonarQube instalado en el equipo** (sin Docker), con
+`frontend/sonar-project.properties` y `npm run sonar`. Los pasos están en
+[frontend/README.md](frontend/README.md#análisis-con-sonarqube-instalado-en-el-equipo-sin-docker).
+
 ---
 
 ## BackEnd

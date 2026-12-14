@@ -28,6 +28,43 @@ lo hace `proxy.conf.json` hacia `localhost:8081`, `8082` y `8083`, así que debe
 El token JWT de la sesión lo agrega un interceptor a cada petición. La pantalla `/admin/servicios`
 (solo administrador) muestra el estado de cada microservicio y la lista de peticiones que hizo la aplicación.
 
+## Pruebas unitarias (Karma + Jasmine)
+
+Cada archivo `*.spec.ts` está junto al código que prueba: validaciones, interceptores, guardas,
+repositorios (con `HttpTestingController`, sin llamar a los microservicios), servicios y todas las
+pantallas (con servicios simulados de `src/testing/`). Se necesita Google Chrome.
+
+```bash
+npm test          # abre Chrome y vuelve a probar al guardar cambios
+npm run test:ci   # una sola pasada, sin ventana, con cobertura
+```
+
+`npm run test:ci` deja el informe en `coverage/foro-frontend/lcov-report/index.html` y el archivo
+`coverage/foro-frontend/lcov.info` que usa SonarQube. `karma.conf.js` exige al menos un 80 % de
+sentencias, ramas, funciones y líneas: si la cobertura baja de eso, el comando falla.
+
+## Análisis con SonarQube (instalado en el equipo, sin Docker)
+
+1. Instalar Java 17 o 21 (por ejemplo, Eclipse Temurin) y descargar **SonarQube Community Build**
+   desde https://www.sonarsource.com/products/sonarqube/downloads/. Descomprimirlo en una carpeta
+   sin espacios, por ejemplo `C:\sonarqube`.
+2. Iniciarlo con `C:\sonarqube\bin\windows-x86-64\StartSonar.bat` (en Linux o macOS,
+   `bin/<sistema>/sonar.sh start`) y abrir http://localhost:9000. El usuario inicial es `admin` / `admin`
+   y pide cambiar la clave.
+3. Crear el proyecto de forma local con la clave `foro-frontend` y generar un token
+   (*My Account → Security → Generate Token*).
+4. Desde esta carpeta, generar la cobertura y enviar el análisis. El escáner (`@sonar/scan`, ya incluido
+   en `devDependencies`) lee `sonar-project.properties` y descarga lo que necesita:
+
+```powershell
+npm run test:ci
+$env:SONAR_TOKEN = "el-token-generado"
+npm run sonar
+```
+
+El resultado queda en http://localhost:9000/dashboard?id=foro-frontend (cobertura, bugs,
+vulnerabilidades, *code smells* y duplicación).
+
 ## Cuentas de prueba
 
 Todas con la clave `Duoc2026!`: `admin@foro.cl` (administrador), `moderador@foro.cl` (moderador) y
@@ -39,6 +76,7 @@ Todas con la clave `Duoc2026!`: `admin@foro.cl` (administrador), `moderador@foro
 src/
 ├── styles.css           # identidad visual y ajustes por tamaño de pantalla
 ├── index.html
+├── testing/             # datos de ejemplo y servicios simulados para las pruebas
 └── app/
     ├── app.routes.ts    # rutas con carga diferida y guardas por sesión y rol
     ├── core/
