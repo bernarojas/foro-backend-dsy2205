@@ -74,10 +74,6 @@ export class ForoService {
 
   private cargaCategorias: Promise<void> | null = null;
 
-  constructor() {
-    void this.cargarCategorias();
-  }
-
   /** Pide las categorías y el total de miembros. Si ya hay una carga en curso, espera esa misma. */
   cargarCategorias(): Promise<void> {
     this.cargaCategorias ??= this.pedirCategorias().finally(() => (this.cargaCategorias = null));

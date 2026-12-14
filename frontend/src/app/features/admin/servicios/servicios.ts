@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { MICROSERVICIOS, Microservicio, Servicio, aErrorForo } from '../../../core/api/api';
@@ -38,7 +38,7 @@ interface TarjetaServicio extends Microservicio {
   imports: [RouterLink, DatePipe],
   templateUrl: './servicios.html',
 })
-export class AdminServicios {
+export class AdminServicios implements OnInit {
   protected readonly registro = inject(RegistroPeticiones);
   protected readonly sesion = inject(SesionStore);
   private readonly http = inject(HttpClient);
@@ -59,7 +59,7 @@ export class AdminServicios {
   );
   protected readonly consultando = signal(false);
 
-  constructor() {
+  ngOnInit(): void {
     void this.consultar();
   }
 

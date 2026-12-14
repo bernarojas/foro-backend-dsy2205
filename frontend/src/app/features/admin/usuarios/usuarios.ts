@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, resource, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, resource, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -25,7 +25,7 @@ import { Avatar, Cargando, ErrorCarga, EtiquetaRol, RequisitosClave } from '../.
   imports: [ReactiveFormsModule, RouterLink, DatePipe, Avatar, EtiquetaRol, RequisitosClave, Cargando, ErrorCarga],
   templateUrl: './usuarios.html',
 })
-export class AdminUsuarios {
+export class AdminUsuarios implements OnInit {
   protected readonly usuarios = inject(UsuarioService);
   protected readonly auth = inject(AuthService);
   private readonly interfaz = inject(InterfazService);
@@ -67,11 +67,14 @@ export class AdminUsuarios {
   });
 
   constructor() {
-    // GET /api/roles para los selectores de rol
-    void this.usuarios.cargarRoles().catch(() => undefined);
     this.form.controls.password.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.form.controls.confirmar.updateValueAndValidity());
+  }
+
+  ngOnInit(): void {
+    // GET /api/roles para los selectores de rol
+    void this.usuarios.cargarRoles().catch(() => undefined);
   }
 
   protected valor(evento: Event): string {

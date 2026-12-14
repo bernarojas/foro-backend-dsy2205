@@ -90,7 +90,7 @@ export class Buscar {
       return;
     }
     const { texto, categoriaId, autorId, orden } = this.form.getRawValue();
-    this.router.navigate(['/buscar'], {
+    void this.router.navigate(['/buscar'], {
       queryParams: {
         q: texto.trim() || null,
         categoria: Number(categoriaId) || null,
@@ -102,6 +102,6 @@ export class Buscar {
 
   protected limpiar(): void {
     this.form.reset();
-    this.router.navigate(['/buscar']);
+    void this.router.navigate(['/buscar']);
   }
 }

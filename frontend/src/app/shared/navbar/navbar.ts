@@ -39,7 +39,7 @@ export class Navbar {
   protected buscar(evento: Event, campo: HTMLInputElement): void {
     evento.preventDefault();
     const texto = campo.value.trim();
-    this.router.navigate(['/buscar'], { queryParams: texto ? { q: texto } : {} });
+    void this.router.navigate(['/buscar'], { queryParams: texto ? { q: texto } : {} });
     campo.value = '';
     campo.blur();
   }
@@ -47,6 +47,6 @@ export class Navbar {
   protected cerrarSesion(): void {
     this.auth.cerrarSesion();
     this.interfaz.info('Cerraste tu sesión. ¡Vuelve pronto!');
-    this.router.navigate(['/']);
+    void this.router.navigate(['/']);
   }
 }

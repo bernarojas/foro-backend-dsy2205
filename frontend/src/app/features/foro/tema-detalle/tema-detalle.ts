@@ -167,7 +167,7 @@ export class TemaDetalle {
     });
     if (respuesta === null) return;
     const hecho = await this.intentar(() => this.foro.eliminarTema(tema.id), 'Tema eliminado.');
-    if (hecho) this.router.navigate(['/categorias', tema.categoriaId]);
+    if (hecho) void this.router.navigate(['/categorias', tema.categoriaId]);
   }
 
   protected async banearTema(): Promise<void> {
