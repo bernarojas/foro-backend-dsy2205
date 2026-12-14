@@ -16,7 +16,7 @@
 
   <!-- Resumen por rol: 1 columna en celular, 3 desde tablet -->
   <div class="row g-3 mb-4">
-    @for (fila of resumen.value() ?? []; track fila.rolId) {
+    @for (fila of resumen.hasValue() ? resumen.value() : []; track fila.rolId) {
       <div class="col-12 col-md-4">
         <div class="tarjeta dato-resumen">
           <div class="d-flex justify-content-between align-items-start gap-2">

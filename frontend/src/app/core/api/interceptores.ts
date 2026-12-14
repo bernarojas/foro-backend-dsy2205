@@ -39,6 +39,9 @@ export const registroInterceptor: HttpInterceptorFn = (req, next) => {
   if (servicio === null) return next(req);
 
   const registro = inject(RegistroPeticiones);
+  // Este interceptor corre antes que tokenInterceptor: la cabecera todavía no está,
+  // así que se mira si hay sesión (con sesión, tokenInterceptor siempre la agrega).
+  const conToken = req.headers.has('Authorization') || inject(SesionStore).token() !== null;
   const inicio = performance.now();
   let codigo = 0;
   return next(req).pipe(
@@ -58,7 +61,7 @@ export const registroInterceptor: HttpInterceptorFn = (req, next) => {
         codigo,
         milisegundos: Math.round(performance.now() - inicio),
         hora: new Date().toISOString(),
-        conToken: req.headers.has('Authorization'),
+        conToken,
       }),
     ),
   );
