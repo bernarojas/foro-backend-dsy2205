@@ -61,7 +61,7 @@ export class Ingresar {
       this.interfaz.exito(`¡Hola de nuevo, ${usuario.nombre}!`);
       // Solo se vuelve a rutas internas ("/algo"), nunca a otra página web.
       const destino = this.volver().startsWith('/') && !this.volver().startsWith('//') ? this.volver() : '/';
-      this.router.navigateByUrl(destino);
+      void this.router.navigateByUrl(destino);
     } catch (e) {
       this.errorGeneral.set(mensajeDe(e));
       this.form.controls.password.reset();

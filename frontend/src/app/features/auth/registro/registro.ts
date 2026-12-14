@@ -67,7 +67,7 @@ export class Registro {
       await this.usuarios.registrar({ nombre, email, password });
       const usuario = await this.auth.iniciarSesion(email, password);
       this.interfaz.exito(`¡Te damos la bienvenida a Tertulia, ${usuario.nombre}!`);
-      this.router.navigate(['/']);
+      void this.router.navigate(['/']);
     } catch (e) {
       this.errorGeneral.set(mensajeDe(e));
     } finally {

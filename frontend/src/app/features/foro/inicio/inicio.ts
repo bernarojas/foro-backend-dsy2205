@@ -31,6 +31,6 @@ export class Inicio {
   protected buscar(evento: Event, campo: HTMLInputElement): void {
     evento.preventDefault();
     const texto = campo.value.trim();
-    this.router.navigate(['/buscar'], { queryParams: texto ? { q: texto } : {} });
+    void this.router.navigate(['/buscar'], { queryParams: texto ? { q: texto } : {} });
   }
 }

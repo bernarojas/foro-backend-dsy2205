@@ -161,7 +161,7 @@ export class Perfil {
     try {
       await this.usuarios.eliminarMiCuenta(clave);
       this.interfaz.info('Tu cuenta fue eliminada. Gracias por haber sido parte de Tertulia.');
-      this.router.navigate(['/']);
+      void this.router.navigate(['/']);
     } catch (e) {
       this.interfaz.error(mensajeDe(e));
     }

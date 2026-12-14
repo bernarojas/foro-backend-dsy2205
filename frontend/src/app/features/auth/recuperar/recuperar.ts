@@ -121,7 +121,7 @@ export class Recuperar {
     try {
       await this.auth.restablecerClave(this.email, this.formCodigo.controls.codigo.value, this.formClave.controls.password.value);
       this.interfaz.exito('Contraseña cambiada. Ya puedes ingresar con la nueva.');
-      this.router.navigate(['/ingresar']);
+      void this.router.navigate(['/ingresar']);
     } catch (e) {
       this.errorGeneral.set(mensajeDe(e));
     } finally {

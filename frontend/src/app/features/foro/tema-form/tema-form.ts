@@ -85,7 +85,7 @@ export class TemaForm {
     try {
       const tema = this.esEdicion() ? await this.foro.modificarTema(this.id(), datos) : await this.foro.publicarTema(datos);
       this.interfaz.exito(this.esEdicion() ? 'Los cambios quedaron guardados.' : 'Tu tema quedó publicado.');
-      this.router.navigate(['/temas', tema.id]);
+      void this.router.navigate(['/temas', tema.id]);
     } catch (e) {
       this.errorGeneral.set(mensajeDe(e));
     } finally {
