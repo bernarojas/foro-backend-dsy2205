@@ -1,7 +1,9 @@
 # Tertulia · Sistema de Foros en Línea
 
-Actividad sumativa **"Desarrollando nuestro proyecto bajo lineamientos empresariales"**
-(Desarrollo Full Stack III, DSY2205, Semana 5). Continúa la entrega de la Semana 2.
+Actividad sumativa **"Presentando el desarrollo Full Stack Final"** (Desarrollo Full Stack III,
+DSY2205, Experiencia 3, Semana 8). Continúa las entregas de las Semanas 2 y 5 y agrega las
+**pruebas unitarias del FrontEnd con Karma** y su análisis con **SonarQube instalado en el equipo**
+(cobertura de 98,9 %, quality gate aprobado y 0 problemas; ver [Pruebas unitarias y SonarQube](#pruebas-unitarias-y-sonarqube)).
 
 Aplicación Full Stack de un foro en línea:
 
@@ -61,8 +63,9 @@ foro-backend/
 ├── postman/Foro-DSY2205.postman_collection.json
 ├── docs/
 │   ├── ORACLE_CLOUD.md           # Docker Desktop con la base en Oracle Cloud, paso a paso
-│   ├── GUION_VIDEO.md            # guion para la presentación en Kaltura (7 a 10 min)
-│   └── FLUJO_GIT.md              # cómo se organizó el trabajo en git
+│   ├── GUION_VIDEO.md            # guion para la presentación final en Kaltura (máximo 10 min)
+│   ├── FLUJO_GIT.md              # cómo se organizó el trabajo en git
+│   └── capturas/                 # evidencia de las pruebas unitarias y de SonarQube
 ├── docker-compose.yml            # todo en Docker: Oracle Free + 3 microservicios + frontend
 ├── docker-compose.oracle-cloud.yml   # 3 microservicios + frontend contra Oracle Cloud (wallet)
 └── .env.example                  # variables de la conexión a Oracle Cloud
@@ -263,9 +266,32 @@ cobertura, que debe ser de al menos un 80 % o el comando falla:
 |---|---|---|---|
 | 99,92 % | 96,21 % | 100 % | 100 % |
 
-El análisis estático se hace con **SonarQube instalado en el equipo** (sin Docker), con
-`frontend/sonar-project.properties` y `npm run sonar`. Los pasos están en
+El análisis estático se hace con **SonarQube Community Build 26.12 instalado en el equipo** (sin
+Docker), con `frontend/sonar-project.properties` y `npm run sonar`. Los pasos están en
 [frontend/README.md](frontend/README.md#análisis-con-sonarqube-instalado-en-el-equipo-sin-docker).
+Resultado del último análisis:
+
+| Quality gate | Cobertura | Bugs | Vulnerabilidades | Code smells | Security hotspots | Duplicación |
+|---|---|---|---|---|---|---|
+| **Aprobado** | **98,9 %** | 0 (A) | 0 (A) | 0 (A) | 0 | 0,0 % |
+
+El primer análisis encontró 11 *bugs* (navegaciones de Angular sin marcar con `void`) y 3 *code
+smells* (cargas asíncronas dentro de constructores). Se corrigieron en la rama
+`feature/correcciones-sonarqube` y el segundo análisis quedó sin problemas.
+
+**Evidencia** (carpeta [docs/capturas](docs/capturas)):
+
+| Captura | Qué muestra |
+|---|---|
+| [01](docs/capturas/01-pruebas-karma-terminal.png) | `npm run test:ci`: 236 pruebas exitosas y el resumen de cobertura |
+| [02](docs/capturas/02-informe-cobertura-karma.png) | Informe HTML de cobertura de Karma, por carpeta |
+| [03](docs/capturas/03-sonarqube-panel-principal.png) | Panel del proyecto en SonarQube: quality gate aprobado |
+| [04](docs/capturas/04-sonarqube-cobertura-por-archivo.png) | Cobertura por archivo en SonarQube |
+| [05](docs/capturas/05-sonarqube-issues-sin-problemas.png) | Sin *issues* abiertos |
+| [06](docs/capturas/06-sonarqube-instalado-local-sin-docker.png) | SonarQube corriendo desde `C:\sonarqube` (puerto 9000), sin contenedores Docker |
+| [07](docs/capturas/07-analisis-sonarqube-terminal.png) | `npm run sonar` terminando con *ANALYSIS SUCCESSFUL* |
+| [08](docs/capturas/08-sonarqube-actividad-analisis.png) | Actividad: los problemas bajan de 14 a 0 entre análisis |
+| [09](docs/capturas/09-sonarqube-version-y-estado.png) | Versión del servidor y estado |
 
 ---
 

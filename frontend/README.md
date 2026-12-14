@@ -45,11 +45,13 @@ sentencias, ramas, funciones y líneas: si la cobertura baja de eso, el comando 
 
 ## Análisis con SonarQube (instalado en el equipo, sin Docker)
 
-1. Instalar Java 17 o 21 (por ejemplo, Eclipse Temurin) y descargar **SonarQube Community Build**
+1. Instalar un **JDK** 17 o 21 completo (por ejemplo, Eclipse Temurin; un JRE solo no basta, porque
+   el motor de búsqueda necesita el módulo `jdk.jlink`) y descargar **SonarQube Community Build**
    desde https://www.sonarsource.com/products/sonarqube/downloads/. Descomprimirlo en una carpeta
    sin espacios, por ejemplo `C:\sonarqube`.
 2. Iniciarlo con `C:\sonarqube\bin\windows-x86-64\StartSonar.bat` (en Linux o macOS,
-   `bin/<sistema>/sonar.sh start`) y abrir http://localhost:9000. El usuario inicial es `admin` / `admin`
+   `bin/<sistema>/sonar.sh start`) y abrir http://localhost:9000. Si Java no está en el `PATH`,
+   antes se indica cuál usar: `$env:SONAR_JAVA_PATH = "C:\ruta\al\jdk\bin\java.exe"`. El usuario inicial es `admin` / `admin`
    y pide cambiar la clave.
 3. Crear el proyecto de forma local con la clave `foro-frontend` y generar un token
    (*My Account → Security → Generate Token*).
@@ -63,7 +65,17 @@ npm run sonar
 ```
 
 El resultado queda en http://localhost:9000/dashboard?id=foro-frontend (cobertura, bugs,
-vulnerabilidades, *code smells* y duplicación).
+vulnerabilidades, *code smells* y duplicación). El último análisis aprobó el quality gate con
+**98,9 % de cobertura** y 0 bugs, vulnerabilidades, *code smells* y duplicación; las capturas están
+en [docs/capturas](../docs/capturas).
+
+Si el servidor no arranca y `logs/es.log` dice que no hay espacio libre suficiente (Elasticsearch
+exige que el disco tenga menos de un 90 % ocupado), en una instalación local se puede desactivar ese
+umbral agregando esta línea al final de `conf/sonar.properties`:
+
+```properties
+sonar.search.javaAdditionalOpts=-Dcluster.routing.allocation.disk.threshold_enabled=false
+```
 
 ## Cuentas de prueba
 

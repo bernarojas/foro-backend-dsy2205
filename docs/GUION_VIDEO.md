@@ -1,67 +1,76 @@
-# Guion para la presentación en Kaltura (9 a 10 minutos)
+# Guion para la presentación final en Kaltura (máximo 10 minutos)
 
-El video debe durar entre 7 y 10 minutos y mostrar todo en tiempo real. Cubre lo que pide la pauta
-de la Semana 5 y lo que reforzó el profesor en el anuncio de la sesión 5:
+Sumativa 3, "Presentando el desarrollo Full Stack Final" (Semana 8). El video dura **como máximo 10
+minutos** y muestra todo **en tiempo real y de forma local**. Según la pauta, debe cubrir:
 
-- **Docker**: construcción y ejecución con imágenes y contenedores en **Docker Desktop local**,
-  comprobando la **comunicación entre FrontEnd, BackEnd y base de datos**.
-- **Oracle Cloud**: los microservicios conectados a la base en la nube.
-- **FrontEnd**: diseño, tres tamaños de pantalla, todas las pantallas y validaciones, dos o más roles.
-- **BackEnd con Postman**: los tres microservicios, sus operaciones REST y la persistencia en Oracle.
-- **Arquetipo Maven** (construcción y uso), **patrones de diseño** y **Git**.
+- **Pruebas unitarias**: la ejecución de las pruebas de Angular con Karma.
+- **Cobertura en SonarQube**: al menos un 80 %, con SonarQube **instalado en el equipo, no en Docker**.
+- **Funcionamiento y comunicación** del FrontEnd con el BackEnd, en el equipo.
+- **Características, diseño y funcionalidades** de todas las opciones del FrontEnd y del BackEnd.
+- **Patrones de diseño y arquetipo**.
+
+Este es el guion de la entrega final. El de la Semana 5 (Docker con Oracle Cloud) sigue en el
+historial de git.
 
 ## Antes de grabar
 
-- [ ] Base de Oracle Cloud creada, wallet en `wallet/` y `.env` completo (`docs/ORACLE_CLOUD.md`).
-- [ ] `bash database/cargar_en_oracle_cloud.sh` para partir con los datos limpios en Oracle Cloud.
-- [ ] `docker compose -f docker-compose.oracle-cloud.yml up -d --build` y esperar a que los cuatro
-      contenedores estén arriba.
-- [ ] En el FrontEnd, ingresar como administrador y usar **Restablecer datos de ejemplo**; cerrar sesión.
-- [ ] Postman con la colección importada y la carpeta "0. Inicio de sesión" sin ejecutar.
-- [ ] Consola de Oracle Cloud abierta en **Acciones de base de datos → SQL** (entra como `ADMIN`), con esta consulta lista:
+- [ ] **SonarQube local** iniciado. En una terminal de PowerShell:
 
-```sql
-SELECT 'FORO_ROL' TABLA, COUNT(*) REGISTROS FROM FORO.FORO_ROL
-UNION ALL SELECT 'FORO_USUARIO', COUNT(*) FROM FORO.FORO_USUARIO
-UNION ALL SELECT 'FORO_CATEGORIA', COUNT(*) FROM FORO.FORO_CATEGORIA
-UNION ALL SELECT 'FORO_TEMA', COUNT(*) FROM FORO.FORO_TEMA
-UNION ALL SELECT 'FORO_COMENTARIO', COUNT(*) FROM FORO.FORO_COMENTARIO
-UNION ALL SELECT 'FORO_MODERACION', COUNT(*) FROM FORO.FORO_MODERACION;
-```
+  ```powershell
+  $env:SONAR_JAVA_PATH = 'C:\sonarqube\jdk-21.0.13.1+2\bin\java.exe'
+  & 'C:\sonarqube\sonarqube-26.12.0.136340\bin\windows-x86-64\StartSonar.bat'
+  ```
 
-- [ ] Docker Desktop abierto en la pestaña **Containers**, una terminal en la carpeta del proyecto,
-      el IDE abierto y el repositorio de GitHub en el navegador.
-- [ ] El navegador con las herramientas de desarrollo listas para cambiar el tamaño de pantalla (F12 →
-      modo dispositivo).
+  Esperar a que http://localhost:9000 muestre la página de inicio de sesión. Después, entrar con
+  `admin` y dejar abierto el proyecto **Tertulia - FrontEnd Angular**.
+- [ ] **Aplicación local**: Docker Desktop abierto y, desde la raíz del repositorio, levantar Oracle
+      Free, los tres microservicios y el FrontEnd en el equipo:
+
+  ```bash
+  docker compose --profile apps up -d --build
+  docker compose ps
+  ```
+
+  Los cinco contenedores tienen que quedar arriba. Los microservicios tardan entre 15 y 40 segundos.
+- [ ] El FrontEnd en http://localhost:8084, sin sesión iniciada.
+- [ ] **Postman** con la colección `postman/Foro-DSY2205.postman_collection.json` importada.
+- [ ] **El IDE** abierto en el repositorio, con estas pestañas: `frontend/karma.conf.js`,
+      `frontend/sonar-project.properties`, un `*.spec.ts` (por ejemplo,
+      `frontend/src/app/core/services/foro.service.spec.ts`), `frontend/src/app/core/repositories/`
+      y `arquetipo/`.
+- [ ] **Una terminal** en `frontend/`, para ejecutar las pruebas en vivo.
+- [ ] **El repositorio en GitHub** abierto en el navegador.
+- [ ] **F12 → modo dispositivo** listo para cambiar el tamaño de pantalla.
+- [ ] El token de SonarQube y las claves fuera de cámara. En la terminal, el token se define con
+      `$env:SONAR_TOKEN` antes de grabar, para que no aparezca en el video.
 
 ## Guion
 
 | Tiempo | Qué mostrar | Qué decir |
 |---|---|---|
-| 0:00 a 0:30 | README en GitHub | Presentarse y el caso: Sistema de Foros en Línea, "Tertulia". FrontEnd en Angular, tres microservicios Spring Boot, base en Oracle Cloud y todo en contenedores Docker. |
-| 0:30 a 1:30 | IDE: `Dockerfile` de un microservicio y del frontend, `docker-compose.oracle-cloud.yml` · Terminal: `docker compose -f docker-compose.oracle-cloud.yml ps` · Docker Desktop | **Docker**: cada parte tiene su imagen (Maven compila y un JRE ejecuta; Node compila Angular y nginx lo sirve). Compose levanta los cuatro contenedores en una red y les pasa la conexión a Oracle Cloud: el wallet montado en `/wallet` y las variables de `.env`. `docker exec foro-ms-usuarios printenv DB_URL` muestra que apunta a Oracle Cloud. |
-| 1:30 a 2:15 | FrontEnd como administrador: **Conexión con el BackEnd** | **Comunicación FrontEnd → BackEnd → Oracle**: los tres microservicios en línea con datos leídos de la base. Iniciar sesión real con `admin@foro.cl` y mostrar el token y las consultas protegidas; con `diego@foro.cl` responde 403. El registro de peticiones HTTP. Explicar que nginx reenvía `/servicios/...` al contenedor de cada microservicio. |
-| 2:15 a 3:00 | FrontEnd sin sesión: portada, una categoría, buscar "spring", abrir un tema | **Diseño**: nombre, logo, colores e ilustraciones propias. Seis categorías, búsqueda por texto, categoría y autor, tema con sus comentarios. Sin sesión se puede leer, no publicar. El resto del FrontEnd trabaja con arreglos, como pide la actividad. |
-| 3:00 a 3:30 | F12 → celular, tablet, escritorio | **Tres tamaños de pantalla** con la grilla de 12 columnas: 1, 2 y 3 columnas de categorías; menú desplegable y tablas apiladas en celular y tablet. |
-| 3:30 a 4:30 | Registro, luego Recuperar contraseña | **Registro** con validaciones: campos vacíos, correo mal escrito y la contraseña con sus 7 requisitos marcándose. Crear la cuenta. Cerrar sesión y **recuperar contraseña**: correo, código simulado, contraseña nueva. |
-| 4:30 a 5:15 | Ingresar como Usuario (botón de prueba) | **Rol USUARIO**: publicar un tema (mostrar validaciones), comentar, modificar y eliminar lo propio. **Perfil**: cambiar nombre, color y contraseña. |
-| 5:15 a 5:55 | Ingresar como Moderador | **Rol MODERADOR**: el menú cambia. Banear un comentario (motivo obligatorio), panel de moderación, restaurar e historial. Intentar entrar a `/admin/usuarios`: no tiene permiso. |
-| 5:55 a 6:30 | Ingresar como Administrador | **Rol ADMINISTRADOR**: usuarios (cambiar rol, bloquear, crear) y categorías (crear una con ícono y color). No se puede quitar al último administrador. |
-| 6:30 a 7:15 | IDE: `frontend/src/app/core` y `arquetipo/` | **Patrones y arquetipo**: en el FrontEnd, Repository sobre arreglos, servicios Singleton como fachada y signals (Observer). En el BackEnd, el arquetipo Maven con las capas, cómo se instala (`mvn install`) y cómo se generó `ms-moderacion` (`mvn archetype:generate`); Strategy en la moderación. |
-| 7:15 a 8:05 | Postman, carpetas 0 a 2 · Oracle Cloud | **BackEnd con Postman**: login (token y rol), registrar un usuario (POST). **Pausa en Oracle Cloud**: el usuario nuevo en `FORO_USUARIO` con la clave encriptada. Modificar y eliminar. |
-| 8:05 a 8:50 | Postman, carpetas 4 y 5 · Oracle Cloud | **ms-foro**: buscar, publicar un tema con el token de Diego, comentar. **Pausa en Oracle Cloud**: el tema en `FORO_TEMA`. |
-| 8:50 a 9:35 | Postman, carpeta 6 · Oracle Cloud | **ms-moderacion**: un USUARIO intenta banear (403); el moderador banea con motivo; el tema deja de verse en ms-foro (404); el historial en `FORO_MODERACION`; restaurar. Ejecutar la consulta de conteos. |
-| 9:35 a 10:00 | GitHub: ramas, commits y etiquetas | **Git**: `main`, `develop` y una rama `feature/*` por funcionalidad, unidas con merge; etiquetas por entrega. Cierre. |
+| 0:00 a 0:30 | README en GitHub | Presentarse y el caso: Sistema de Foros en Línea, **Tertulia**. FrontEnd en Angular 22, tres microservicios Spring Boot y base Oracle. Todo corre en el equipo, y en esta entrega se suman las pruebas unitarias del FrontEnd y el análisis con SonarQube. |
+| 0:30 a 1:00 | Terminal: `docker compose ps` · Docker Desktop | **Ejecución local**: Oracle Free, `ms-usuarios` (8081), `ms-foro` (8082), `ms-moderacion` (8083) y el FrontEnd (8084), todo en este equipo. |
+| 1:00 a 2:15 | IDE: `karma.conf.js` y un `*.spec.ts` · Terminal: `npm run test:ci` | **Pruebas unitarias con Karma y Jasmine**: hay 236, en un archivo `.spec.ts` junto a cada parte: validaciones, interceptores, guardas, repositorios (con `HttpTestingController`, sin llamar al BackEnd), servicios y todas las pantallas. `karma.conf.js` exige un 80 % de cobertura o el comando falla. Ejecutarlas en vivo y mostrar **236 SUCCESS** y el resumen: 99,92 % de sentencias, 96,21 % de ramas, 100 % de funciones y 100 % de líneas. |
+| 2:15 a 3:15 | Navegador: http://localhost:9000 (SonarQube) · IDE: `sonar-project.properties` | **SonarQube instalado en el equipo, no en Docker**: corre desde `C:\sonarqube` en el puerto 9000. `npm run sonar` envía el código y el `lcov.info` de Karma. En el panel: **quality gate aprobado**, **98,9 % de cobertura**, 0 bugs, 0 vulnerabilidades, 0 *code smells* y 0 % de duplicación. En **Activity**: el primer análisis encontró 14 problemas (navegaciones sin `void` y cargas dentro de constructores), se corrigieron y el segundo quedó en 0. Mostrar **Measures → Coverage** por archivo. |
+| 3:15 a 4:00 | FrontEnd como administrador: **Conexión con el BackEnd** | **Comunicación FrontEnd → BackEnd → Oracle**: los tres microservicios en línea con datos de la base, una consulta pública y otra con token a cada uno. El registro de peticiones HTTP, con su código y su tiempo. El proxy reenvía `/servicios/...` a cada microservicio y el interceptor agrega el token JWT. |
+| 4:00 a 4:40 | FrontEnd sin sesión: portada, una categoría, buscar, abrir un tema · F12: celular, tablet, escritorio | **Diseño**: nombre, logo, colores e ilustraciones propias. Búsqueda por texto, categoría y autor. **Tres tamaños** con la grilla de 12 columnas: 1, 2 y 3 columnas de categorías, menú desplegable y tablas apiladas en celular. |
+| 4:40 a 5:20 | Registro y Recuperar contraseña | **Validaciones**: campos vacíos, correo mal escrito y los 7 requisitos de la contraseña marcándose mientras se escribe. Crear la cuenta (`POST /usuarios` en ms-usuarios). Recuperar contraseña: correo, código y contraseña nueva. |
+| 5:20 a 6:05 | Ingresar como Usuario (botón de prueba) | **Rol USUARIO**: publicar un tema y comentar (ms-foro), modificar y eliminar lo propio. **Perfil**: cambiar nombre, color y contraseña. **Mis publicaciones**. |
+| 6:05 a 6:40 | Ingresar como Moderador | **Rol MODERADOR**: el menú cambia. Banear un comentario con motivo obligatorio (ms-moderacion), panel de moderación, restaurar e historial. Al intentar entrar a `/admin/usuarios`, no tiene permiso. |
+| 6:40 a 7:15 | Ingresar como Administrador | **Rol ADMINISTRADOR**: usuarios (crear, cambiar rol, bloquear) y categorías (crear una con ícono y color). No se puede quitar al último administrador. |
+| 7:15 a 8:05 | IDE: `frontend/src/app/core` y `arquetipo/` | **Patrones**. En el FrontEnd: Repository (uno por microservicio), servicios Singleton como fachada, signals (Observer), interceptores y MVVM en las pantallas. En el BackEnd: capas Controller → Service → Repository con DTO y Strategy en la moderación. **Arquetipo Maven**: las capas comunes, `mvn install` y cómo se generó `ms-moderacion` con `mvn archetype:generate`. |
+| 8:05 a 9:25 | Postman, carpetas 0, 2, 4 y 6 | **BackEnd con Postman**: login (token y rol), crear un usuario, publicar un tema con el token de un usuario y comentarlo. Un USUARIO intenta banear y recibe 403; el moderador banea con motivo y el tema deja de verse en ms-foro (404); restaurar. Volver al FrontEnd y mostrar que los cambios se ven ahí: los dos lados usan la misma base. |
+| 9:25 a 10:00 | GitHub: ramas, commits y etiquetas | **Git**: `main`, `develop` y una rama `feature/*` por funcionalidad, incluidas `feature/pruebas-sonarqube` y `feature/correcciones-sonarqube`, unidas con merge. Cierre: cobertura sobre el 80 %, quality gate aprobado y todo funcionando en local. |
 
-Si el tiempo queda justo, la colección completa también se puede mostrar con el **Runner** de
-Postman (93 solicitudes, 211 verificaciones) en vez de solicitud por solicitud.
+Si el tiempo queda justo, la parte de Postman puede reemplazarse por el **Runner** de la colección
+completa (93 solicitudes) y mostrar solo el resumen.
 
 ## Frases útiles
 
-- "Primero comprobé que todo funcionara fuera de Docker; después construí una imagen por componente y al final los uní con Docker Compose."
-- "El FrontEnd maneja la información con arreglos dentro de repositorios, como pide la actividad; esta pantalla de conexión es la que demuestra que los contenedores se hablan entre sí y con Oracle."
-- "Cada servicio de Angular equivale a un microservicio: usuarios, foro y moderación."
-- "Los permisos están en dos lugares: las guardas deciden quién entra a cada pantalla y los servicios vuelven a revisar el rol antes de cada acción."
+- "Las pruebas no llaman a los microservicios: los repositorios se prueban con `HttpTestingController`, que simula las respuestas HTTP, y las pantallas con servicios simulados."
+- "Karma mide la cobertura y SonarQube la lee desde `lcov.info`; si baja del 80 %, `npm run test:ci` falla."
+- "SonarQube está instalado en `C:\sonarqube`, con su propio Java: no usa Docker."
+- "Las pruebas encontraron dos errores reales: el registro de peticiones no marcaba las que llevaban token, y dos pantallas se caían si un microservicio fallaba. Los dos quedaron corregidos."
+- "El FrontEnd no guarda datos propios: cada pantalla lee y escribe a través de los tres microservicios."
 - "Los tres microservicios validan el mismo token; ninguno necesita llamar a otro."
 - "El microservicio de moderación nació del arquetipo: por eso tiene las mismas capas, la misma seguridad y el mismo formato de errores que los otros dos."
-- "Con Strategy, moderar otro tipo de publicación sería agregar una clase, sin tocar el servicio."
