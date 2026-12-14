@@ -35,6 +35,8 @@ Semana 8 (entrega final):
 |---|---|
 | `feature/frontend-apis` | El FrontEnd deja los arreglos y usa las APIs de los tres microservicios; endpoints nuevos para recuperar la contraseña, perfiles públicos y "mis comentarios" |
 | `feature/pruebas-sonarqube` | Pruebas unitarias con Karma y Jasmine (cobertura sobre el 80 %) y configuración de SonarQube local |
+| `feature/correcciones-sonarqube` | Corrige los 14 avisos del primer análisis de SonarQube (navegaciones sin `void` y cargas dentro de constructores) |
+| `feature/documentacion-sumativa3` | Resultados de SonarQube y capturas en el README, y el guion del video final |
 
 Cada rama `feature/*` sale de `develop` y vuelve a ella con un *merge* (o un Pull Request en GitHub).
 Al terminar, `develop` se une a `main` y se etiqueta la entrega.
