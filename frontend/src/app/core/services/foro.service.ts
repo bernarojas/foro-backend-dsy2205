@@ -1,31 +1,25 @@
-import { Injectable, computed, inject } from '@angular/core';
-import { Categoria, Comentario, ErrorForo, Tema } from '../models/modelos';
-import {
-  CategoriaRepository,
-  ComentarioRepository,
-  TemaRepository,
-  UsuarioRepository,
-} from '../repositories/repositorios';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { COLOR_SIN_CUENTA } from '../data/apariencia';
+import { Categoria, Comentario, ErrorForo, MiComentario, Tema, TemaDetalle } from '../models/modelos';
+import { DatosCategoria, DatosTema, ForoRepository } from '../repositories/foro.repository';
+import { UsuariosRepository } from '../repositories/usuarios.repository';
 import { AuthService } from './auth.service';
+import { UsuarioService } from './usuario.service';
 
 /** Un tema con lo que la pantalla necesita mostrar a su lado. */
 export interface TemaVista extends Tema {
   categoria: Categoria | undefined;
   autorColor: string;
-  /** Comentarios publicados (los baneados no cuentan). */
-  comentarios: number;
-  /** Fecha del último comentario publicado, o la del tema si nadie ha comentado. */
-  ultimaActividad: string;
 }
 
 export interface ComentarioVista extends Comentario {
   autorColor: string;
 }
 
-export interface CategoriaVista extends Categoria {
-  temas: number;
-  comentarios: number;
-  ultimaPublicacion: string | null;
+export interface TemaDetalleVista extends Omit<TemaDetalle, 'listaComentarios'> {
+  categoria: Categoria | undefined;
+  autorColor: string;
+  listaComentarios: ComentarioVista[];
 }
 
 export type OrdenTemas = 'recientes' | 'actividad' | 'comentados' | 'antiguos';
@@ -37,148 +31,134 @@ export interface FiltroTemas {
   orden?: OrdenTemas;
 }
 
-export interface DatosTema {
-  categoriaId: number;
-  titulo: string;
-  contenido: string;
-}
+export type { DatosCategoria, DatosTema };
 
-export interface DatosCategoria {
-  nombre: string;
-  descripcion: string;
-  icono: string;
-  color: string;
-}
-
-const COLOR_SIN_CUENTA = '#8a8f9c';
+/** Mínimo de categorías que debe tener el foro (lo pide el caso). */
+export const MINIMO_CATEGORIAS = 5;
 
 /**
  * Búsqueda, visualización, publicación y comentarios de temas, más las categorías.
- * Equivale al microservicio del foro (/api/categorias, /api/temas, /api/comentarios).
+ * Se comunica con ms-foro (/api/categorias, /api/temas, /api/comentarios) y pide a
+ * ms-usuarios el color del avatar de cada autor.
  *
  * PATRÓN FACADE: las pantallas hablan solo con este servicio; él coordina los
- * repositorios de temas, comentarios, categorías y usuarios, y aplica los permisos.
+ * repositorios HTTP y arma los datos listos para mostrar.
  */
 @Injectable({ providedIn: 'root' })
 export class ForoService {
-  private readonly categoriasRepo = inject(CategoriaRepository);
-  private readonly temasRepo = inject(TemaRepository);
-  private readonly comentariosRepo = inject(ComentarioRepository);
-  private readonly usuariosRepo = inject(UsuarioRepository);
+  private readonly api = inject(ForoRepository);
+  private readonly usuariosApi = inject(UsuariosRepository);
+  private readonly usuarios = inject(UsuarioService);
   private readonly auth = inject(AuthService);
 
-  // ---------------------------------------------------------------- Lecturas (signals calculados)
+  /**
+   * Cambia cada vez que se publica, modifica, elimina, banea o restaura algo.
+   * Las pantallas lo leen dentro de sus `resource` para volver a pedir los datos.
+   */
+  readonly cambios = signal(0);
 
-  /** Todos los temas, en cualquier estado, listos para mostrar. */
-  readonly todosLosTemas = computed<TemaVista[]>(() => {
-    const categorias = this.categoriasRepo.items();
-    const usuarios = this.usuariosRepo.items();
-    const comentarios = this.comentariosRepo.items().filter((c) => c.estado === 'PUBLICADO');
-    return this.temasRepo.items().map((tema) => {
-      const delTema = comentarios.filter((c) => c.temaId === tema.id);
-      const ultima = delTema.reduce((max, c) => (c.fechaCreacion > max ? c.fechaCreacion : max), tema.fechaCreacion);
-      return {
-        ...tema,
-        categoria: categorias.find((c) => c.id === tema.categoriaId),
-        autorColor: usuarios.find((u) => u.id === tema.autorId)?.color ?? COLOR_SIN_CUENTA,
-        comentarios: delTema.length,
-        ultimaActividad: ultima,
-      };
-    });
-  });
+  /** Categorías con su cantidad de temas y comentarios publicados (GET /api/categorias). */
+  readonly categorias = signal<Categoria[]>([]);
+  readonly categoriasCargadas = signal(false);
+  readonly errorCategorias = signal<string | null>(null);
 
-  /** Lo que ve cualquier visitante: solo los temas publicados. */
-  readonly temasPublicados = computed(() => this.todosLosTemas().filter((t) => t.estado === 'PUBLICADO'));
-
-  /** Categorías con su cantidad de temas, comentarios y última publicación. */
-  readonly categorias = computed<CategoriaVista[]>(() => {
-    const temas = this.temasPublicados();
-    return this.categoriasRepo.items().map((categoria) => {
-      const suyos = temas.filter((t) => t.categoriaId === categoria.id);
-      return {
-        ...categoria,
-        temas: suyos.length,
-        comentarios: suyos.reduce((suma, t) => suma + t.comentarios, 0),
-        ultimaPublicacion: suyos.reduce<string | null>(
-          (max, t) => (max === null || t.ultimaActividad > max ? t.ultimaActividad : max),
-          null,
-        ),
-      };
-    });
-  });
+  /** Cuentas registradas (suma de GET /api/roles). */
+  private readonly miembros = signal(0);
 
   readonly totales = computed(() => ({
-    temas: this.temasPublicados().length,
-    comentarios: this.temasPublicados().reduce((suma, t) => suma + t.comentarios, 0),
-    miembros: this.usuariosRepo.items().filter((u) => u.estado === 'ACTIVO').length,
-    categorias: this.categoriasRepo.items().length,
+    temas: this.categorias().reduce((suma, c) => suma + c.temas, 0),
+    comentarios: this.categorias().reduce((suma, c) => suma + c.comentarios, 0),
+    miembros: this.miembros(),
+    categorias: this.categorias().length,
   }));
 
-  categoria(id: number): CategoriaVista | undefined {
+  private cargaCategorias: Promise<void> | null = null;
+
+  constructor() {
+    void this.cargarCategorias();
+  }
+
+  /** Pide las categorías y el total de miembros. Si ya hay una carga en curso, espera esa misma. */
+  cargarCategorias(): Promise<void> {
+    this.cargaCategorias ??= this.pedirCategorias().finally(() => (this.cargaCategorias = null));
+    return this.cargaCategorias;
+  }
+
+  private async pedirCategorias(): Promise<void> {
+    try {
+      const [categorias, roles] = await Promise.all([this.api.categorias(), this.usuariosApi.roles().catch(() => null)]);
+      this.categorias.set(categorias);
+      if (roles) this.miembros.set(roles.reduce((suma, r) => suma + r.cantidadUsuarios, 0));
+      this.errorCategorias.set(null);
+    } catch (e) {
+      this.errorCategorias.set(e instanceof ErrorForo ? e.message : 'No se pudieron cargar las categorías.');
+    } finally {
+      this.categoriasCargadas.set(true);
+    }
+  }
+
+  categoria(id: number): Categoria | undefined {
     return this.categorias().find((c) => c.id === id);
   }
 
-  /** Búsqueda por texto (título o contenido), categoría y autor, con el orden pedido. */
-  buscar(filtro: FiltroTemas = {}): TemaVista[] {
-    const texto = normalizar(filtro.texto ?? '');
-    const encontrados = this.temasPublicados().filter(
-      (tema) =>
-        (!filtro.categoriaId || tema.categoriaId === filtro.categoriaId) &&
-        (!filtro.autorId || tema.autorId === filtro.autorId) &&
-        (texto === '' || normalizar(tema.titulo).includes(texto) || normalizar(tema.contenido).includes(texto)),
-    );
-    return ordenar(encontrados, filtro.orden ?? 'recientes');
+  /** Avisa a las pantallas que algo cambió y actualiza las cifras de las categorías. */
+  notificarCambio(): void {
+    this.cambios.update((n) => n + 1);
+    void this.cargarCategorias();
   }
 
-  masComentados(limite = 5): TemaVista[] {
-    return ordenar(this.temasPublicados(), 'comentados').slice(0, limite);
+  // ---------------------------------------------------------------- Lecturas
+
+  /** Búsqueda en ms-foro por texto, categoría y autor; el orden se aplica aquí. */
+  async buscar(filtro: FiltroTemas = {}): Promise<TemaVista[]> {
+    const temas = await this.api.buscar({ texto: filtro.texto, categoriaId: filtro.categoriaId, autorId: filtro.autorId });
+    return ordenar(await this.aVistas(temas), filtro.orden ?? 'recientes');
   }
 
-  /** Un tema en cualquier estado. La pantalla decide con `puedeVer` si lo muestra. */
-  tema(id: number): TemaVista | undefined {
-    return this.todosLosTemas().find((t) => t.id === id);
+  async masComentados(limite = 5): Promise<TemaVista[]> {
+    return this.aVistas(await this.api.masComentados(limite));
   }
 
-  /** Un tema baneado solo lo ven su autor y el equipo de moderación. */
-  puedeVer(tema: Tema): boolean {
-    return tema.estado === 'PUBLICADO' || this.esAutor(tema) || this.auth.puedeModerar();
-  }
-
-  comentariosDe(temaId: number): ComentarioVista[] {
-    const usuarios = this.usuariosRepo.items();
-    return this.comentariosRepo
-      .items()
-      .filter((c) => c.temaId === temaId)
-      .sort((a, b) => a.fechaCreacion.localeCompare(b.fechaCreacion))
-      .map((c) => ({ ...c, autorColor: usuarios.find((u) => u.id === c.autorId)?.color ?? COLOR_SIN_CUENTA }));
+  /**
+   * Un tema con sus comentarios, o null si no existe o no se puede ver (un tema baneado
+   * solo lo ven su autor y la moderación: ms-foro responde 404 a los demás).
+   */
+  async tema(id: number): Promise<TemaDetalleVista | null> {
+    let tema: TemaDetalle;
+    try {
+      tema = await this.api.tema(id);
+    } catch (e) {
+      if (e instanceof ErrorForo && e.codigo === 404) return null;
+      throw e;
+    }
+    await this.asegurarCategorias();
+    const colores = await this.usuarios.colores([tema.autorId, ...tema.listaComentarios.map((c) => c.autorId)]);
+    return {
+      ...tema,
+      categoria: this.categoria(tema.categoriaId),
+      autorColor: colores.get(tema.autorId) ?? COLOR_SIN_CUENTA,
+      listaComentarios: tema.listaComentarios.map((c) => ({ ...c, autorColor: colores.get(c.autorId) ?? COLOR_SIN_CUENTA })),
+    };
   }
 
   /** Temas del usuario de la sesión, incluidos los baneados. */
-  misTemas(): TemaVista[] {
-    const yo = this.auth.usuario();
-    return yo ? ordenar(this.todosLosTemas().filter((t) => t.autorId === yo.id), 'recientes') : [];
+  async misTemas(): Promise<TemaVista[]> {
+    return this.aVistas(await this.api.misTemas());
   }
 
-  /** Comentarios del usuario de la sesión, con el título del tema donde los escribió. */
-  misComentarios(): (Comentario & { temaTitulo: string })[] {
-    const yo = this.auth.usuario();
-    if (!yo) return [];
-    const temas = this.temasRepo.items();
-    return this.comentariosRepo
-      .items()
-      .filter((c) => c.autorId === yo.id)
-      .sort((a, b) => b.fechaCreacion.localeCompare(a.fechaCreacion))
-      .map((c) => ({ ...c, temaTitulo: temas.find((t) => t.id === c.temaId)?.titulo ?? 'Tema eliminado' }));
+  /** Comentarios del usuario de la sesión, incluidos los baneados. */
+  misComentarios(): Promise<MiComentario[]> {
+    return this.api.misComentarios();
   }
 
-  // ---------------------------------------------------------------- Permisos
+  // ---------------------------------------------------------------- Permisos (para mostrar u ocultar botones)
 
   esAutor(publicacion: { autorId: number }): boolean {
     return this.auth.usuario()?.id === publicacion.autorId;
   }
 
   /** Modificar: solo el autor, y solo si la publicación no está baneada. */
-  puedeModificar(publicacion: Tema | Comentario): boolean {
+  puedeModificar(publicacion: { autorId: number; estado: string }): boolean {
     return this.esAutor(publicacion) && publicacion.estado === 'PUBLICADO';
   }
 
@@ -189,134 +169,85 @@ export class ForoService {
 
   // ---------------------------------------------------------------- Temas
 
-  publicarTema(datos: DatosTema): Tema {
-    const yo = this.auth.exigirSesion();
-    this.exigirCategoria(datos.categoriaId);
-    return this.temasRepo.crear({
-      categoriaId: datos.categoriaId,
-      autorId: yo.id,
-      autorNombre: yo.nombre,
-      titulo: datos.titulo.trim(),
-      contenido: datos.contenido.trim(),
-      estado: 'PUBLICADO',
-      fechaCreacion: new Date().toISOString(),
-      fechaActualizacion: null,
-    });
+  async publicarTema(datos: DatosTema): Promise<TemaDetalle> {
+    this.auth.exigirSesion();
+    const tema = await this.api.publicarTema(limpiar(datos));
+    this.notificarCambio();
+    return tema;
   }
 
-  modificarTema(id: number, datos: DatosTema): Tema {
+  async modificarTema(id: number, datos: DatosTema): Promise<TemaDetalle> {
     this.auth.exigirSesion();
-    const tema = this.exigirTema(id);
-    if (!this.esAutor(tema)) throw new ErrorForo('Solo el autor puede modificar el tema.');
-    if (tema.estado === 'BANEADO') throw new ErrorForo('Un tema baneado no se puede modificar.');
-    this.exigirCategoria(datos.categoriaId);
-    return (
-      this.temasRepo.actualizar(id, {
-        categoriaId: datos.categoriaId,
-        titulo: datos.titulo.trim(),
-        contenido: datos.contenido.trim(),
-        fechaActualizacion: new Date().toISOString(),
-      }) ?? tema
-    );
+    const tema = await this.api.modificarTema(id, limpiar(datos));
+    this.notificarCambio();
+    return tema;
   }
 
-  /** Elimina el tema y sus comentarios (igual que el ON DELETE CASCADE de Oracle). */
-  eliminarTema(id: number): void {
+  /** Elimina el tema y sus comentarios (ms-foro los borra juntos). */
+  async eliminarTema(id: number): Promise<void> {
     this.auth.exigirSesion();
-    const tema = this.exigirTema(id);
-    if (!this.puedeEliminar(tema)) throw new ErrorForo('No tienes permiso para eliminar este tema.');
-    this.comentariosRepo.eliminarDonde((c) => c.temaId === id);
-    this.temasRepo.eliminar(id);
+    await this.api.eliminarTema(id);
+    this.notificarCambio();
   }
 
   // ---------------------------------------------------------------- Comentarios
 
-  comentar(temaId: number, contenido: string): Comentario {
-    const yo = this.auth.exigirSesion();
-    const tema = this.exigirTema(temaId);
-    if (tema.estado === 'BANEADO') throw new ErrorForo('No se puede comentar un tema baneado.');
-    return this.comentariosRepo.crear({
-      temaId,
-      autorId: yo.id,
-      autorNombre: yo.nombre,
-      contenido: contenido.trim(),
-      estado: 'PUBLICADO',
-      fechaCreacion: new Date().toISOString(),
-    });
+  async comentar(temaId: number, contenido: string): Promise<Comentario> {
+    this.auth.exigirSesion();
+    const comentario = await this.api.comentar(temaId, contenido.trim());
+    this.notificarCambio();
+    return comentario;
   }
 
-  modificarComentario(id: number, contenido: string): void {
+  async modificarComentario(id: number, contenido: string): Promise<void> {
     this.auth.exigirSesion();
-    const comentario = this.exigirComentario(id);
-    if (!this.esAutor(comentario)) throw new ErrorForo('Solo el autor puede modificar el comentario.');
-    if (comentario.estado === 'BANEADO') throw new ErrorForo('Un comentario baneado no se puede modificar.');
-    this.comentariosRepo.actualizar(id, { contenido: contenido.trim() });
+    await this.api.modificarComentario(id, contenido.trim());
+    this.notificarCambio();
   }
 
-  eliminarComentario(id: number): void {
+  async eliminarComentario(id: number): Promise<void> {
     this.auth.exigirSesion();
-    const comentario = this.exigirComentario(id);
-    if (!this.puedeEliminar(comentario)) throw new ErrorForo('No tienes permiso para eliminar este comentario.');
-    this.comentariosRepo.eliminar(id);
+    await this.api.eliminarComentario(id);
+    this.notificarCambio();
   }
 
   // ---------------------------------------------------------------- Categorías (solo ADMINISTRADOR)
 
-  crearCategoria(datos: DatosCategoria): Categoria {
-    this.exigirAdministrador();
-    this.exigirNombreLibre(datos.nombre);
-    return this.categoriasRepo.crear({ ...datos, nombre: datos.nombre.trim(), descripcion: datos.descripcion.trim() });
-  }
-
-  modificarCategoria(id: number, datos: DatosCategoria): void {
-    this.exigirAdministrador();
-    this.exigirCategoria(id);
-    this.exigirNombreLibre(datos.nombre, id);
-    this.categoriasRepo.actualizar(id, { ...datos, nombre: datos.nombre.trim(), descripcion: datos.descripcion.trim() });
-  }
-
-  eliminarCategoria(id: number): void {
-    this.exigirAdministrador();
-    this.exigirCategoria(id);
-    if (this.temasRepo.items().some((t) => t.categoriaId === id)) {
-      throw new ErrorForo('La categoría tiene temas: muévelos o elimínalos antes de borrarla.');
-    }
-    if (this.categoriasRepo.items().length <= 5) {
-      throw new ErrorForo('El foro debe mantener al menos 5 categorías.');
-    }
-    this.categoriasRepo.eliminar(id);
-  }
-
-  // ---------------------------------------------------------------- Reglas
-
-  private exigirAdministrador(): void {
-    this.auth.exigirSesion();
-    if (!this.auth.esAdministrador()) throw new ErrorForo('Solo un administrador puede hacer esto.');
-  }
-
-  private exigirCategoria(id: number): Categoria {
-    const categoria = this.categoriasRepo.porId(id);
-    if (!categoria) throw new ErrorForo('La categoría no existe.');
+  async crearCategoria(datos: DatosCategoria): Promise<Categoria> {
+    const categoria = await this.api.crearCategoria(limpiarCategoria(datos));
+    this.notificarCambio();
     return categoria;
   }
 
-  private exigirNombreLibre(nombre: string, idActual?: number): void {
-    const buscado = normalizar(nombre);
-    if (this.categoriasRepo.items().some((c) => c.id !== idActual && normalizar(c.nombre) === buscado)) {
-      throw new ErrorForo('Ya existe una categoría con ese nombre.');
+  async modificarCategoria(id: number, datos: DatosCategoria): Promise<void> {
+    await this.api.modificarCategoria(id, limpiarCategoria(datos));
+    this.notificarCambio();
+  }
+
+  /** ms-foro no deja eliminar una categoría con temas; aquí además se exige que queden al menos 5. */
+  async eliminarCategoria(id: number): Promise<void> {
+    if (this.categorias().length <= MINIMO_CATEGORIAS) {
+      throw new ErrorForo(`El foro debe mantener al menos ${MINIMO_CATEGORIAS} categorías.`);
     }
+    await this.api.eliminarCategoria(id);
+    this.notificarCambio();
   }
 
-  private exigirTema(id: number): Tema {
-    const tema = this.temasRepo.porId(id);
-    if (!tema) throw new ErrorForo('El tema no existe.');
-    return tema;
+  // ---------------------------------------------------------------- Apoyo
+
+  private async asegurarCategorias(): Promise<void> {
+    if (this.categorias().length === 0) await this.cargarCategorias();
   }
 
-  private exigirComentario(id: number): Comentario {
-    const comentario = this.comentariosRepo.porId(id);
-    if (!comentario) throw new ErrorForo('El comentario no existe.');
-    return comentario;
+  /** Agrega a cada tema su categoría (ícono y color) y el color del avatar de su autor. */
+  private async aVistas(temas: Tema[]): Promise<TemaVista[]> {
+    await this.asegurarCategorias();
+    const colores = await this.usuarios.colores(temas.map((t) => t.autorId));
+    return temas.map((t) => ({
+      ...t,
+      categoria: this.categoria(t.categoriaId),
+      autorColor: colores.get(t.autorId) ?? COLOR_SIN_CUENTA,
+    }));
   }
 }
 
@@ -329,7 +260,7 @@ export function normalizar(texto: string): string {
     .replace(/[̀-ͯ]/g, '');
 }
 
-function ordenar(temas: TemaVista[], orden: OrdenTemas): TemaVista[] {
+export function ordenar<T extends Tema>(temas: T[], orden: OrdenTemas): T[] {
   const copia = [...temas];
   switch (orden) {
     case 'actividad':
@@ -341,4 +272,12 @@ function ordenar(temas: TemaVista[], orden: OrdenTemas): TemaVista[] {
     default:
       return copia.sort((a, b) => b.fechaCreacion.localeCompare(a.fechaCreacion));
   }
+}
+
+function limpiar(datos: DatosTema): DatosTema {
+  return { categoriaId: Number(datos.categoriaId), titulo: datos.titulo.trim(), contenido: datos.contenido.trim() };
+}
+
+function limpiarCategoria(datos: DatosCategoria): DatosCategoria {
+  return { ...datos, nombre: datos.nombre.trim(), descripcion: datos.descripcion.trim() };
 }

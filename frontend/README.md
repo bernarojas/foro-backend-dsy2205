@@ -22,10 +22,11 @@ Compilar para producción: `npm run build` (deja los archivos en `dist/foro-fron
 
 ## Conexión con el BackEnd
 
-La pantalla `/admin/servicios` (solo administrador) llama a los microservicios en
-`/servicios/usuarios`, `/servicios/foro` y `/servicios/moderacion`. En Docker los reenvía nginx a
-cada contenedor (`nginx.conf`); con `npm start` lo hace `proxy.conf.json` hacia `localhost:8081`,
-`8082` y `8083`. El resto de la aplicación trabaja con arreglos y funciona aunque el BackEnd esté abajo.
+Toda la información viene de los microservicios, en `/servicios/usuarios`, `/servicios/foro` y
+`/servicios/moderacion`. En Docker los reenvía nginx a cada contenedor (`nginx.conf`); con `npm start`
+lo hace `proxy.conf.json` hacia `localhost:8081`, `8082` y `8083`, así que deben estar en ejecución.
+El token JWT de la sesión lo agrega un interceptor a cada petición. La pantalla `/admin/servicios`
+(solo administrador) muestra el estado de cada microservicio y la lista de peticiones que hizo la aplicación.
 
 ## Cuentas de prueba
 
@@ -42,9 +43,10 @@ src/
     ├── app.routes.ts    # rutas con carga diferida y guardas por sesión y rol
     ├── core/
     │   ├── models/          # modelos
-    │   ├── data/            # datos iniciales (arreglos)
-    │   ├── repositories/    # patrón Repository sobre los arreglos
-    │   ├── services/        # reglas de negocio y permisos
+    │   ├── api/             # rutas de los microservicios, sesión, interceptores
+    │   ├── data/            # colores, íconos y la clave de las cuentas de prueba
+    │   ├── repositories/    # patrón Repository: llamadas HTTP a cada microservicio
+    │   ├── services/        # fachadas para las pantallas y permisos
     │   ├── guards/          # acceso a las rutas
     │   └── validators/      # validaciones de formularios y sus mensajes
     ├── shared/              # barra de navegación, avisos, diálogo, avatar, lista de temas

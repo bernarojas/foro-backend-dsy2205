@@ -43,8 +43,12 @@
     </div>
 
     <div class="tarjeta">
-      @if (temas().length > 0) {
-        <app-lista-temas [temas]="temas()" [mostrarCategoria]="false" />
+      @if (temas.error()) {
+        <div class="p-3"><app-error-carga [error]="temas.error()" (reintentar)="temas.reload()" /></div>
+      } @else if (!temas.hasValue()) {
+        <app-cargando texto="Buscando los temas de la categoría…" />
+      } @else if (ordenados().length > 0) {
+        <app-lista-temas [temas]="ordenados()" [mostrarCategoria]="false" />
       } @else {
         <div class="vacio">
           <img src="imagenes/vacio.svg" alt="">
@@ -54,6 +58,15 @@
         </div>
       }
     </div>
+  } @else if (foro.errorCategorias(); as mensaje) {
+    <div class="tarjeta tarjeta-cuerpo">
+      <div class="alert alert-warning mb-0" role="alert">
+        <i class="bi bi-plug-fill"></i> {{ mensaje }}
+        <button type="button" class="btn btn-sm btn-outline-dark ms-2" (click)="foro.cargarCategorias()">Reintentar</button>
+      </div>
+    </div>
+  } @else if (!foro.categoriasCargadas()) {
+    <app-cargando texto="Consultando la categoría…" />
   } @else {
     <div class="tarjeta vacio">
       <img src="imagenes/vacio.svg" alt="">
