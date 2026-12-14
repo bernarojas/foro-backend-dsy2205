@@ -53,10 +53,10 @@ public class TemaController {
         return temas.masComentados(limite);
     }
 
-    /** GET /api/temas/mios   (los temas del usuario de la sesión) */
+    /** GET /api/temas/mios   (los temas del usuario de la sesión, incluidos los baneados) */
     @GetMapping("/mios")
     public List<TemaResumenResponse> mios(UsuarioSesion sesion) {
-        return temas.buscar(null, null, sesion.id());
+        return temas.delAutor(sesion.id());
     }
 
     /** GET /api/temas/{id}   (público) tema completo con sus comentarios */

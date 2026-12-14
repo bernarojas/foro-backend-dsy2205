@@ -2,6 +2,7 @@ package cl.duoc.foro.foro.service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,9 +35,11 @@ public class CategoriaService {
                         ((Number) f[0]).longValue(),
                         (String) f[1],
                         (String) f[2],
-                        ((Number) f[3]).longValue(),
-                        ((Number) f[4]).longValue(),
-                        (LocalDateTime) f[5]))
+                        CategoriaResponse.icono((String) f[3]),
+                        CategoriaResponse.color((String) f[4]),
+                        ((Number) f[5]).longValue(),
+                        ((Number) f[6]).longValue(),
+                        masReciente((LocalDateTime) f[7], (LocalDateTime) f[8])))
                 .toList();
     }
 
@@ -58,6 +61,8 @@ public class CategoriaService {
         Categoria c = new Categoria();
         c.setNombre(nombre);
         c.setDescripcion(req.descripcion());
+        c.setIcono(req.icono());
+        c.setColor(req.color() == null ? null : req.color().toLowerCase(Locale.ROOT));
         return CategoriaResponse.de(categorias.save(c));
     }
 
@@ -71,6 +76,13 @@ public class CategoriaService {
         }
         c.setNombre(nombre);
         c.setDescripcion(req.descripcion());
+        // El ícono y el color son opcionales: si no vienen, se conservan los que tenía.
+        if (req.icono() != null) {
+            c.setIcono(req.icono());
+        }
+        if (req.color() != null) {
+            c.setColor(req.color().toLowerCase(Locale.ROOT));
+        }
         return CategoriaResponse.de(c);
     }
 
@@ -87,6 +99,13 @@ public class CategoriaService {
     Categoria buscar(Long id) {
         return categorias.findById(id)
                 .orElseThrow(() -> ApiException.noEncontrado("No existe la categoría con id " + id));
+    }
+
+    private static LocalDateTime masReciente(LocalDateTime a, LocalDateTime b) {
+        if (a == null) {
+            return b;
+        }
+        return b == null || a.isAfter(b) ? a : b;
     }
 
     private static void exigirAdministrador(UsuarioSesion sesion) {

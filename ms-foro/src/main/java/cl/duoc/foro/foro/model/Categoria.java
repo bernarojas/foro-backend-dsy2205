@@ -11,6 +11,10 @@ import jakarta.persistence.Table;
 @Table(name = "FORO_CATEGORIA")
 public class Categoria {
 
+    /** Ícono y color para una categoría que no los tiene guardados. */
+    public static final String ICONO_POR_DEFECTO = "bi-chat-dots";
+    public static final String COLOR_POR_DEFECTO = "#1d4ed8";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ID")
@@ -22,6 +26,14 @@ public class Categoria {
     @Column(name = "DESCRIPCION", length = 250)
     private String descripcion;
 
+    /** Clase de Bootstrap Icons que muestra el FrontEnd, por ejemplo "bi-controller". */
+    @Column(name = "ICONO", length = 40)
+    private String icono;
+
+    /** Color de la categoría en formato #RRGGBB. */
+    @Column(name = "COLOR", length = 7)
+    private String color;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -30,4 +42,10 @@ public class Categoria {
 
     public String getDescripcion() { return descripcion; }
     public void setDescripcion(String descripcion) { this.descripcion = descripcion; }
+
+    public String getIcono() { return icono; }
+    public void setIcono(String icono) { this.icono = icono; }
+
+    public String getColor() { return color; }
+    public void setColor(String color) { this.color = color; }
 }
