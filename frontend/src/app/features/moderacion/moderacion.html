@@ -155,7 +155,7 @@
                 </tr>
               </thead>
               <tbody>
-                @for (registro of historial.value() ?? []; track registro.id) {
+                @for (registro of historial.hasValue() ? historial.value() : []; track registro.id) {
                   <tr>
                     <td class="principal" style="min-width: 15rem">
                       <span class="badge text-bg-light border me-1">{{ registro.tipo === 'TEMA' ? 'Tema' : 'Comentario' }}</span>

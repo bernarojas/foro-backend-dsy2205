@@ -60,7 +60,7 @@ export class ModeracionService {
     });
   }
 
-  resumen(): Promise<ResumenModeracion> {
+  async resumen(): Promise<ResumenModeracion> {
     this.exigirModerador();
     return this.api.resumen();
   }
