@@ -47,7 +47,15 @@ public class TemaService {
         }
         String patron = (texto == null || texto.isBlank()) ? null : "%" + texto.trim().toLowerCase(Locale.ROOT) + "%";
         return temas.buscar(patron, categoriaId, autorId).stream()
-                .map(f -> TemaResumenResponse.de((Tema) f[0], ((Number) f[1]).longValue()))
+                .map(TemaResumenResponse::deFila)
+                .toList();
+    }
+
+    /** Los temas del usuario de la sesión, incluidos los baneados. */
+    @Transactional(readOnly = true)
+    public List<TemaResumenResponse> delAutor(Long autorId) {
+        return temas.delAutor(autorId).stream()
+                .map(TemaResumenResponse::deFila)
                 .toList();
     }
 
@@ -57,17 +65,26 @@ public class TemaService {
             throw ApiException.solicitudInvalida("El límite debe estar entre 1 y " + MAX_POPULARES);
         }
         return temas.masComentados(PageRequest.of(0, limite)).stream()
-                .map(f -> TemaResumenResponse.de((Tema) f[0], ((Number) f[1]).longValue()))
+                .map(TemaResumenResponse::deFila)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public TemaDetalleResponse obtener(Long id, UsuarioSesion sesion) {
         Tema t = buscarVisible(id, sesion);
-        List<ComentarioResponse> lista = comentarios
-                .findByTemaIdAndEstadoOrderByFechaCreacionAsc(id, EstadoPublicacion.PUBLICADO)
-                .stream().map(ComentarioResponse::de).toList();
-        return TemaDetalleResponse.de(t, lista);
+        return TemaDetalleResponse.de(t, comentariosVisibles(id, sesion));
+    }
+
+    /**
+     * Comentarios de un tema en orden de llegada. Los baneados solo los ven la moderación
+     * (para restaurarlos desde el mismo tema) y su autor (para saber que se los retiraron).
+     */
+    List<ComentarioResponse> comentariosVisibles(Long temaId, UsuarioSesion sesion) {
+        return comentarios.findByTemaIdOrderByFechaCreacionAsc(temaId).stream()
+                .filter(c -> c.getEstado() == EstadoPublicacion.PUBLICADO
+                        || (sesion != null && (sesion.esStaff() || sesion.esElMismo(c.getAutorId()))))
+                .map(ComentarioResponse::de)
+                .toList();
     }
 
     @Transactional

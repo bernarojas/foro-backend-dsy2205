@@ -12,7 +12,9 @@ public record UsuarioResponse(
         Long rolId,
         String rol,
         EstadoUsuario estado,
-        LocalDateTime fechaRegistro) {
+        LocalDateTime fechaRegistro,
+        String biografia,
+        String color) {
 
     public static UsuarioResponse de(Usuario u) {
         return new UsuarioResponse(
@@ -22,6 +24,8 @@ public record UsuarioResponse(
                 u.getRol().getId(),
                 u.getRol().getNombre(),
                 u.getEstado(),
-                u.getFechaRegistro());
+                u.getFechaRegistro(),
+                u.getBiografia() == null ? "" : u.getBiografia(),
+                u.getColor() == null ? Usuario.colorPorDefecto(u.getId()) : u.getColor());
     }
 }

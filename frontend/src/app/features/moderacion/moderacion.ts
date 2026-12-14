@@ -1,11 +1,11 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { EstadoPublicacion, TipoPublicacion, mensajeDe } from '../../core/models/modelos';
-import { normalizar } from '../../core/services/foro.service';
+import { ForoService, normalizar } from '../../core/services/foro.service';
 import { InterfazService } from '../../core/services/interfaz.service';
 import { ModeracionService, PublicacionModerable } from '../../core/services/moderacion.service';
-import { HaceCuantoPipe } from '../../shared/compartidos';
+import { Cargando, ErrorCarga, HaceCuantoPipe } from '../../shared/compartidos';
 
 /**
  * Panel de moderación (MODERADOR y ADMINISTRADOR): revisar temas y comentarios,
@@ -13,12 +13,13 @@ import { HaceCuantoPipe } from '../../shared/compartidos';
  */
 @Component({
   selector: 'app-moderacion',
-  imports: [RouterLink, DatePipe, HaceCuantoPipe],
+  imports: [RouterLink, DatePipe, HaceCuantoPipe, Cargando, ErrorCarga],
   templateUrl: './moderacion.html',
 })
 export class Moderacion {
   protected readonly moderacion = inject(ModeracionService);
   private readonly interfaz = inject(InterfazService);
+  private readonly foro = inject(ForoService);
 
   protected readonly pestana = signal<'publicaciones' | 'historial'>('publicaciones');
 
@@ -26,11 +27,29 @@ export class Moderacion {
   protected readonly tipo = signal<TipoPublicacion | ''>('');
   protected readonly estado = signal<EstadoPublicacion | ''>('');
   protected readonly texto = signal('');
+  protected readonly enviando = signal(false);
+
+  // Datos de ms-moderacion; se vuelven a pedir después de cada baneo o restauración.
+  /** GET /api/moderacion/resumen */
+  protected readonly resumen = resource({
+    params: () => ({ cambios: this.foro.cambios() }),
+    loader: () => this.moderacion.resumen(),
+  });
+  /** GET /api/moderacion/temas y /comentarios, con el motivo del último baneo (historial). */
+  protected readonly lista = resource({
+    params: () => ({ cambios: this.foro.cambios() }),
+    loader: () => this.moderacion.publicaciones(),
+  });
+  /** GET /api/moderacion/historial */
+  protected readonly historial = resource({
+    params: () => ({ cambios: this.foro.cambios() }),
+    loader: () => this.moderacion.historial(),
+  });
 
   protected readonly publicaciones = computed(() => {
     const texto = normalizar(this.texto());
-    return this.moderacion
-      .publicaciones()
+    const todas = this.lista.hasValue() ? this.lista.value() : [];
+    return todas
       .filter(
         (p) =>
           (this.tipo() === '' || p.tipo === this.tipo()) &&
@@ -68,11 +87,14 @@ export class Moderacion {
       },
     });
     if (motivo === null) return;
+    this.enviando.set(true);
     try {
-      this.moderacion.banear(publicacion.tipo, publicacion.id, motivo);
+      await this.moderacion.banear(publicacion.tipo, publicacion.id, motivo);
       this.interfaz.exito('Publicación baneada. Quedó registrada en el historial.');
     } catch (e) {
       this.interfaz.error(mensajeDe(e));
+    } finally {
+      this.enviando.set(false);
     }
   }
 
@@ -83,11 +105,14 @@ export class Moderacion {
       textoConfirmar: 'Restaurar',
     });
     if (respuesta === null) return;
+    this.enviando.set(true);
     try {
-      this.moderacion.restaurar(publicacion.tipo, publicacion.id);
+      await this.moderacion.restaurar(publicacion.tipo, publicacion.id);
       this.interfaz.exito('Publicación restaurada.');
     } catch (e) {
       this.interfaz.error(mensajeDe(e));
+    } finally {
+      this.enviando.set(false);
     }
   }
 }

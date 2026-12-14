@@ -54,27 +54,33 @@
     </div>
   </form>
 
-  <p class="text-secondary" aria-live="polite">
-    @if (resultados().length === 1) {
-      <strong class="text-body">1</strong> tema encontrado
-    } @else {
-      <strong class="text-body">{{ resultados().length }}</strong> temas encontrados
-    }
-    @if (q()) {
-      para «{{ q() }}»
-    }
-  </p>
+  @if (busqueda.error()) {
+    <app-error-carga class="d-block mb-3" [error]="busqueda.error()" (reintentar)="busqueda.reload()" />
+  } @else if (!busqueda.hasValue()) {
+    <app-cargando texto="Buscando en ms-foro…" />
+  } @else {
+    <p class="text-secondary" aria-live="polite">
+      @if (resultados().length === 1) {
+        <strong class="text-body">1</strong> tema encontrado
+      } @else {
+        <strong class="text-body">{{ resultados().length }}</strong> temas encontrados
+      }
+      @if (q()) {
+        para «{{ q() }}»
+      }
+    </p>
 
-  <div class="tarjeta">
-    @if (resultados().length > 0) {
-      <app-lista-temas [temas]="resultados()" />
-    } @else {
-      <div class="vacio">
-        <img src="imagenes/vacio.svg" alt="">
-        <h2 class="h5">No encontramos temas con esos filtros</h2>
-        <p class="mb-3">Prueba con otras palabras o quita algún filtro.</p>
-        <a class="btn btn-primary" routerLink="/temas/nuevo">Abrir un tema sobre esto</a>
-      </div>
-    }
-  </div>
+    <div class="tarjeta">
+      @if (resultados().length > 0) {
+        <app-lista-temas [temas]="resultados()" />
+      } @else {
+        <div class="vacio">
+          <img src="imagenes/vacio.svg" alt="">
+          <h2 class="h5">No encontramos temas con esos filtros</h2>
+          <p class="mb-3">Prueba con otras palabras o quita algún filtro.</p>
+          <a class="btn btn-primary" routerLink="/temas/nuevo">Abrir un tema sobre esto</a>
+        </div>
+      }
+    </div>
+  }
 </div>

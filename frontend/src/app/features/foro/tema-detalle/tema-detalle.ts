@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, numberAttribute, signal } from '@angular/core';
+import { Component, computed, inject, input, numberAttribute, resource, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { mensajeDe } from '../../../core/models/modelos';
@@ -9,14 +9,14 @@ import { InterfazService } from '../../../core/services/interfaz.service';
 import { ModeracionService } from '../../../core/services/moderacion.service';
 import { UsuarioService } from '../../../core/services/usuario.service';
 import { largo, mensajeDeError, obligatorio } from '../../../core/validators/validadores';
-import { Avatar, EtiquetaRol, HaceCuantoPipe } from '../../../shared/compartidos';
+import { Avatar, Cargando, ErrorCarga, EtiquetaRol, HaceCuantoPipe } from '../../../shared/compartidos';
 
 const LARGO_MAXIMO = 2000;
 
 /** Un tema con sus comentarios: comentar, modificar, eliminar y (según el rol) banear o restaurar. */
 @Component({
   selector: 'app-tema-detalle',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe, Avatar, EtiquetaRol, HaceCuantoPipe],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe, Avatar, EtiquetaRol, HaceCuantoPipe, Cargando, ErrorCarga],
   templateUrl: './tema-detalle.html',
 })
 export class TemaDetalle {
@@ -32,25 +32,55 @@ export class TemaDetalle {
 
   protected readonly largoMaximo = LARGO_MAXIMO;
 
-  protected readonly tema = computed(() => {
-    const tema = this.foro.tema(this.id());
-    return tema && this.foro.puedeVer(tema) ? tema : undefined;
+  /** GET /api/temas/{id} (ms-foro): el tema con sus comentarios. null si no existe o no se puede ver. */
+  protected readonly detalle = resource({
+    params: () => ({ id: this.id(), cambios: this.foro.cambios(), usuario: this.auth.usuario()?.id }),
+    loader: ({ params }) => this.foro.tema(params.id),
   });
-  protected readonly comentarios = computed(() => this.foro.comentariosDe(this.id()));
-  protected readonly publicados = computed(() => this.comentarios().filter((c) => c.estado === 'PUBLICADO').length);
-  protected readonly autor = computed(() => {
-    const tema = this.tema();
-    return tema ? this.usuarios.porId(tema.autorId) : undefined;
+
+  protected readonly tema = computed(() => (this.detalle.hasValue() ? this.detalle.value() : null));
+  protected readonly comentarios = computed(() => this.tema()?.listaComentarios ?? []);
+
+  /** Perfil público del autor (GET /api/usuarios/perfiles en ms-usuarios). */
+  protected readonly autor = resource({
+    params: () => this.tema()?.autorId,
+    loader: async ({ params }) => (await this.usuarios.perfiles([params])).get(params) ?? null,
   });
-  protected readonly motivoBaneo = computed(() => this.moderacion.ultimoMotivo('TEMA', this.id()));
-  /** Otros temas de la misma categoría, para seguir leyendo. */
-  protected readonly relacionados = computed(() => {
-    const tema = this.tema();
-    if (!tema) return [];
-    return this.foro
-      .buscar({ categoriaId: tema.categoriaId, orden: 'actividad' })
-      .filter((t) => t.id !== tema.id)
-      .slice(0, 4);
+
+  /** Cuántos temas publicados tiene el autor y otros temas de la misma categoría (ms-foro). */
+  protected readonly lateral = resource({
+    params: () => {
+      const tema = this.tema();
+      return tema ? { autorId: tema.autorId, categoriaId: tema.categoriaId, id: tema.id } : undefined;
+    },
+    loader: async ({ params }) => {
+      const [delAutor, deLaCategoria] = await Promise.all([
+        this.foro.buscar({ autorId: params.autorId }),
+        this.foro.buscar({ categoriaId: params.categoriaId, orden: 'actividad' }),
+      ]);
+      return {
+        temasDelAutor: delAutor.length,
+        relacionados: deLaCategoria.filter((t) => t.id !== params.id).slice(0, 4),
+      };
+    },
+  });
+
+  /** Motivo del baneo: el historial de ms-moderacion solo lo puede leer la moderación. */
+  protected readonly motivos = resource({
+    params: () => {
+      const tema = this.tema();
+      if (!tema || !this.auth.puedeModerar()) return undefined;
+      const baneados = tema.listaComentarios.filter((c) => c.estado === 'BANEADO').map((c) => c.id);
+      return { tema: tema.estado === 'BANEADO' ? tema.id : null, comentarios: baneados };
+    },
+    loader: async ({ params }) => {
+      const motivos = new Map<string, string | null>();
+      if (params.tema !== null) motivos.set(`TEMA-${params.tema}`, await this.moderacion.ultimoMotivo('TEMA', params.tema));
+      for (const id of params.comentarios) {
+        motivos.set(`COMENTARIO-${id}`, await this.moderacion.ultimoMotivo('COMENTARIO', id));
+      }
+      return motivos;
+    },
   });
 
   /** Comentario nuevo */
@@ -58,34 +88,26 @@ export class TemaDetalle {
   /** Comentario que se está modificando */
   protected readonly edicion = new FormControl('', { nonNullable: true, validators: [obligatorio, largo(2, LARGO_MAXIMO)] });
   protected readonly editando = signal<number | null>(null);
+  /** Hay una petición en curso: los botones se desactivan para no enviarla dos veces. */
+  protected readonly enviando = signal(false);
 
   protected error(control: FormControl<string>): string | null {
     return mensajeDeError(control);
   }
 
-  /** Un comentario baneado solo muestra su texto a su autor y al equipo de moderación. */
-  protected puedeLeer(comentario: ComentarioVista): boolean {
-    return comentario.estado === 'PUBLICADO' || this.foro.esAutor(comentario) || this.auth.puedeModerar();
-  }
-
-  protected motivoDe(comentario: ComentarioVista): string | null {
-    return this.moderacion.ultimoMotivo('COMENTARIO', comentario.id);
+  protected motivoDe(tipo: 'TEMA' | 'COMENTARIO', id: number): string | null {
+    return this.motivos.hasValue() ? (this.motivos.value().get(`${tipo}-${id}`) ?? null) : null;
   }
 
   // ---------------------------------------------------------------- Comentarios
 
-  protected comentar(): void {
+  protected async comentar(): Promise<void> {
     if (this.nuevo.invalid) {
       this.nuevo.markAsTouched();
       return;
     }
-    try {
-      this.foro.comentar(this.id(), this.nuevo.value);
-      this.nuevo.reset();
-      this.interfaz.exito('Tu comentario quedó publicado.');
-    } catch (e) {
-      this.interfaz.error(mensajeDe(e));
-    }
+    const hecho = await this.intentar(() => this.foro.comentar(this.id(), this.nuevo.value), 'Tu comentario quedó publicado.');
+    if (hecho) this.nuevo.reset();
   }
 
   protected empezarEdicion(comentario: ComentarioVista): void {
@@ -97,20 +119,15 @@ export class TemaDetalle {
     this.editando.set(null);
   }
 
-  protected guardarEdicion(): void {
+  protected async guardarEdicion(): Promise<void> {
     const id = this.editando();
     if (id === null) return;
     if (this.edicion.invalid) {
       this.edicion.markAsTouched();
       return;
     }
-    try {
-      this.foro.modificarComentario(id, this.edicion.value);
-      this.editando.set(null);
-      this.interfaz.exito('Comentario modificado.');
-    } catch (e) {
-      this.interfaz.error(mensajeDe(e));
-    }
+    const hecho = await this.intentar(() => this.foro.modificarComentario(id, this.edicion.value), 'Comentario modificado.');
+    if (hecho) this.editando.set(null);
   }
 
   protected async eliminarComentario(comentario: ComentarioVista): Promise<void> {
@@ -121,17 +138,20 @@ export class TemaDetalle {
       peligro: true,
     });
     if (respuesta === null) return;
-    this.intentar(() => this.foro.eliminarComentario(comentario.id), 'Comentario eliminado.');
+    await this.intentar(() => this.foro.eliminarComentario(comentario.id), 'Comentario eliminado.');
   }
 
   protected async banearComentario(comentario: ComentarioVista): Promise<void> {
     const motivo = await this.pedirMotivo('Banear comentario', `El comentario de ${comentario.autorNombre} dejará de verse en el foro.`);
     if (motivo === null) return;
-    this.intentar(() => this.moderacion.banear('COMENTARIO', comentario.id, motivo), 'Comentario baneado. Quedó registrado en el historial.');
+    await this.intentar(
+      () => this.moderacion.banear('COMENTARIO', comentario.id, motivo),
+      'Comentario baneado. Quedó registrado en el historial.',
+    );
   }
 
-  protected restaurarComentario(comentario: ComentarioVista): void {
-    this.intentar(() => this.moderacion.restaurar('COMENTARIO', comentario.id), 'Comentario restaurado.');
+  protected async restaurarComentario(comentario: ComentarioVista): Promise<void> {
+    await this.intentar(() => this.moderacion.restaurar('COMENTARIO', comentario.id), 'Comentario restaurado.');
   }
 
   // ---------------------------------------------------------------- Tema
@@ -146,13 +166,8 @@ export class TemaDetalle {
       peligro: true,
     });
     if (respuesta === null) return;
-    try {
-      this.foro.eliminarTema(tema.id);
-      this.interfaz.exito('Tema eliminado.');
-      this.router.navigate(['/categorias', tema.categoriaId]);
-    } catch (e) {
-      this.interfaz.error(mensajeDe(e));
-    }
+    const hecho = await this.intentar(() => this.foro.eliminarTema(tema.id), 'Tema eliminado.');
+    if (hecho) this.router.navigate(['/categorias', tema.categoriaId]);
   }
 
   protected async banearTema(): Promise<void> {
@@ -160,11 +175,11 @@ export class TemaDetalle {
     if (!tema) return;
     const motivo = await this.pedirMotivo('Banear tema', `"${tema.titulo}" dejará de verse en el foro y no se podrá comentar.`);
     if (motivo === null) return;
-    this.intentar(() => this.moderacion.banear('TEMA', tema.id, motivo), 'Tema baneado. Quedó registrado en el historial.');
+    await this.intentar(() => this.moderacion.banear('TEMA', tema.id, motivo), 'Tema baneado. Quedó registrado en el historial.');
   }
 
-  protected restaurarTema(): void {
-    this.intentar(() => this.moderacion.restaurar('TEMA', this.id()), 'Tema restaurado: vuelve a verse en el foro.');
+  protected async restaurarTema(): Promise<void> {
+    await this.intentar(() => this.moderacion.restaurar('TEMA', this.id()), 'Tema restaurado: vuelve a verse en el foro.');
   }
 
   // ---------------------------------------------------------------- Apoyo
@@ -176,7 +191,7 @@ export class TemaDetalle {
       textoConfirmar: 'Banear',
       peligro: true,
       campo: {
-        etiqueta: 'Motivo (lo verá el autor)',
+        etiqueta: 'Motivo (queda en el historial de moderación)',
         tipo: 'texto',
         minimo: 10,
         maximo: 300,
@@ -185,12 +200,18 @@ export class TemaDetalle {
     });
   }
 
-  private intentar(accion: () => void, mensajeExito: string): void {
+  /** Ejecuta la acción contra el microservicio y muestra el resultado. Devuelve si salió bien. */
+  private async intentar(accion: () => Promise<unknown>, mensajeExito: string): Promise<boolean> {
+    this.enviando.set(true);
     try {
-      accion();
+      await accion();
       this.interfaz.exito(mensajeExito);
+      return true;
     } catch (e) {
       this.interfaz.error(mensajeDe(e));
+      return false;
+    } finally {
+      this.enviando.set(false);
     }
   }
 }

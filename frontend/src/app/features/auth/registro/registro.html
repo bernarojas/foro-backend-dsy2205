@@ -91,7 +91,13 @@
                   </div>
 
                   <div class="col-12">
-                    <button type="submit" class="btn btn-acento w-100 btn-lg"><i class="bi bi-person-plus"></i> Crear mi cuenta</button>
+                    <button type="submit" class="btn btn-acento w-100 btn-lg" [disabled]="enviando()">
+                      @if (enviando()) {
+                        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Creando la cuenta…
+                      } @else {
+                        <i class="bi bi-person-plus"></i> Crear mi cuenta
+                      }
+                    </button>
                   </div>
                 </div>
               </form>

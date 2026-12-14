@@ -7,6 +7,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import cl.duoc.foro.usuarios.dto.PerfilPublicoResponse;
 import cl.duoc.foro.usuarios.dto.ResumenRolResponse;
 import cl.duoc.foro.usuarios.dto.UsuarioActualizarRequest;
 import cl.duoc.foro.usuarios.dto.UsuarioCrearRequest;
@@ -81,6 +82,7 @@ public class UsuarioService {
         u.setPasswordHash(encoder.encode(req.password()));
         u.setRol(rol);
         u.setEstado(EstadoUsuario.ACTIVO);
+        u.setColor(Usuario.COLORES.get((int) (usuarios.count() % Usuario.COLORES.size())));
         return UsuarioResponse.de(usuarios.save(u));
     }
 
@@ -106,7 +108,23 @@ public class UsuarioService {
             u.setEmail(email);
         }
         if (req.password() != null) {
+            // Quien cambia su propia clave tiene que confirmar la actual; el ADMINISTRADOR
+            // que cambia la de otra cuenta no la conoce, así que no se le pide.
+            if (sesion.esElMismo(id)) {
+                if (req.passwordActual() == null || !encoder.matches(req.passwordActual(), u.getPasswordHash())) {
+                    throw ApiException.solicitudInvalida("La contraseña actual no es correcta");
+                }
+                if (encoder.matches(req.password(), u.getPasswordHash())) {
+                    throw ApiException.solicitudInvalida("La contraseña nueva debe ser distinta de la actual");
+                }
+            }
             u.setPasswordHash(encoder.encode(req.password()));
+        }
+        if (req.biografia() != null) {
+            u.setBiografia(req.biografia().isBlank() ? null : req.biografia().trim());
+        }
+        if (req.color() != null) {
+            u.setColor(req.color().toLowerCase(Locale.ROOT));
         }
 
         if (req.rolId() != null || req.estado() != null) {
@@ -136,6 +154,18 @@ public class UsuarioService {
             exigirOtroAdministrador();
         }
         usuarios.delete(u);
+    }
+
+    /** Perfiles públicos de varias cuentas a la vez (las que ya no existen no vienen). Máximo 100 ids. */
+    @Transactional(readOnly = true)
+    public List<PerfilPublicoResponse> perfiles(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        if (ids.size() > 100) {
+            throw ApiException.solicitudInvalida("Se pueden pedir como máximo 100 perfiles a la vez");
+        }
+        return usuarios.findAllById(ids).stream().map(PerfilPublicoResponse::de).toList();
     }
 
     /** Consulta agrupada: cuántos usuarios hay por rol, activos y bloqueados. */

@@ -29,6 +29,12 @@ Semana 5 (FrontEnd, arquetipo, moderación y Docker, etiquetas `v2.0-semana5` y 
 | `feature/docker-nube` | Docker del FrontEnd, compose con Oracle Cloud y documentación |
 | `feature/conexion-backend` | Pantalla "Conexión con el BackEnd" (FrontEnd → microservicios → Oracle por la red de Docker) y ajuste a Docker Desktop local con Oracle Cloud |
 
+Semana 8 (entrega final):
+
+| Rama | Para qué |
+|---|---|
+| `feature/frontend-apis` | El FrontEnd deja los arreglos y usa las APIs de los tres microservicios; endpoints nuevos para recuperar la contraseña, perfiles públicos y "mis comentarios" |
+
 Cada rama `feature/*` sale de `develop` y vuelve a ella con un *merge* (o un Pull Request en GitHub).
 Al terminar, `develop` se une a `main` y se etiqueta la entrega.
 

@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -14,7 +15,7 @@ import { RequisitosClave } from '../../../shared/compartidos';
  */
 @Component({
   selector: 'app-recuperar',
-  imports: [ReactiveFormsModule, RouterLink, RequisitosClave],
+  imports: [ReactiveFormsModule, RouterLink, RequisitosClave, DatePipe],
   templateUrl: './recuperar.html',
 })
 export class Recuperar {
@@ -28,6 +29,9 @@ export class Recuperar {
   /** Código del "correo simulado". */
   protected readonly codigoEnviado = signal('');
   protected readonly verClave = signal(false);
+  protected readonly enviando = signal(false);
+  /** Hasta cuándo sirve el código (lo indica ms-usuarios). */
+  protected readonly expira = signal('');
 
   protected readonly formCorreo = this.fb.group({
     email: ['', [obligatorio, correo, largo(5, 120)]],
@@ -68,49 +72,60 @@ export class Recuperar {
   }
 
   // Paso 1: pedir el código
-  protected enviarCodigo(): void {
+  protected async enviarCodigo(): Promise<void> {
     this.errorGeneral.set(null);
     if (this.formCorreo.invalid) {
       this.formCorreo.markAllAsTouched();
       return;
     }
+    this.enviando.set(true);
     try {
-      this.codigoEnviado.set(this.auth.solicitarCodigo(this.email));
+      const respuesta = await this.auth.solicitarCodigo(this.email);
+      this.codigoEnviado.set(respuesta.codigo);
+      this.expira.set(respuesta.expira);
       this.formCodigo.reset();
       this.paso.set(2);
     } catch (e) {
       this.errorGeneral.set(mensajeDe(e));
+    } finally {
+      this.enviando.set(false);
     }
   }
 
   // Paso 2: comprobar el código
-  protected comprobarCodigo(): void {
+  protected async comprobarCodigo(): Promise<void> {
     this.errorGeneral.set(null);
     if (this.formCodigo.invalid) {
       this.formCodigo.markAllAsTouched();
       return;
     }
+    this.enviando.set(true);
     try {
-      this.auth.verificarCodigo(this.email, this.formCodigo.controls.codigo.value);
+      await this.auth.verificarCodigo(this.email, this.formCodigo.controls.codigo.value);
       this.paso.set(3);
     } catch (e) {
       this.errorGeneral.set(mensajeDe(e));
+    } finally {
+      this.enviando.set(false);
     }
   }
 
   // Paso 3: guardar la contraseña nueva
-  protected guardarClave(): void {
+  protected async guardarClave(): Promise<void> {
     this.errorGeneral.set(null);
     if (this.formClave.invalid) {
       this.formClave.markAllAsTouched();
       return;
     }
+    this.enviando.set(true);
     try {
-      this.auth.restablecerClave(this.email, this.formCodigo.controls.codigo.value, this.formClave.controls.password.value);
+      await this.auth.restablecerClave(this.email, this.formCodigo.controls.codigo.value, this.formClave.controls.password.value);
       this.interfaz.exito('Contraseña cambiada. Ya puedes ingresar con la nueva.');
       this.router.navigate(['/ingresar']);
     } catch (e) {
       this.errorGeneral.set(mensajeDe(e));
+    } finally {
+      this.enviando.set(false);
     }
   }
 

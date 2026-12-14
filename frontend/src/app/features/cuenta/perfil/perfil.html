@@ -20,8 +20,8 @@
           }
           <hr>
           <div class="row text-center g-2">
-            <div class="col-4"><strong class="d-block fs-5">{{ yo.temas }}</strong><span class="small text-secondary">temas</span></div>
-            <div class="col-4"><strong class="d-block fs-5">{{ yo.comentarios }}</strong><span class="small text-secondary">comentarios</span></div>
+            <div class="col-4"><strong class="d-block fs-5">{{ cifras.hasValue() ? cifras.value().temas : '…' }}</strong><span class="small text-secondary">temas</span></div>
+            <div class="col-4"><strong class="d-block fs-5">{{ cifras.hasValue() ? cifras.value().comentarios : '…' }}</strong><span class="small text-secondary">comentarios</span></div>
             <div class="col-4"><strong class="d-block fs-5">{{ yo.fechaRegistro | date: 'MM/yy' }}</strong><span class="small text-secondary">miembro desde</span></div>
           </div>
           <a class="btn btn-outline-primary w-100 mt-3" routerLink="/mis-publicaciones"><i class="bi bi-journal-text"></i> Mis publicaciones</a>
@@ -82,7 +82,7 @@
                 </div>
               </div>
               <div class="col-12 d-flex flex-column flex-sm-row gap-2">
-                <button type="submit" class="btn btn-primary" [disabled]="formDatos.pristine"><i class="bi bi-check-lg"></i> Guardar cambios</button>
+                <button type="submit" class="btn btn-primary" [disabled]="formDatos.pristine || guardando()"><i class="bi bi-check-lg"></i> Guardar cambios</button>
                 <button type="button" class="btn btn-outline-secondary" [disabled]="formDatos.pristine" (click)="cargarDatos()">Deshacer</button>
               </div>
             </div>
@@ -133,7 +133,7 @@
                 <app-requisitos-clave [valor]="formClave.controls.nueva.value" />
               </div>
               <div class="col-12">
-                <button type="submit" class="btn btn-primary"><i class="bi bi-shield-lock"></i> Cambiar contraseña</button>
+                <button type="submit" class="btn btn-primary" [disabled]="guardando()"><i class="bi bi-shield-lock"></i> Cambiar contraseña</button>
               </div>
             </div>
           </form>

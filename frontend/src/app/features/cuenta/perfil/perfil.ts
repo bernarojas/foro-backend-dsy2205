@@ -1,11 +1,12 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, effect, inject, resource, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { COLORES_AVATAR } from '../../../core/data/datos-iniciales';
+import { COLORES_AVATAR } from '../../../core/data/apariencia';
 import { mensajeDe } from '../../../core/models/modelos';
 import { AuthService } from '../../../core/services/auth.service';
+import { ForoService } from '../../../core/services/foro.service';
 import { InterfazService } from '../../../core/services/interfaz.service';
 import { UsuarioService } from '../../../core/services/usuario.service';
 import {
@@ -29,16 +30,23 @@ import { Avatar, EtiquetaRol, RequisitosClave } from '../../../shared/compartido
 export class Perfil {
   protected readonly auth = inject(AuthService);
   private readonly usuarios = inject(UsuarioService);
+  private readonly foro = inject(ForoService);
   private readonly interfaz = inject(InterfazService);
   private readonly router = inject(Router);
   private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly colores = COLORES_AVATAR;
 
-  /** El usuario de la sesión con su rol y sus cifras. */
-  protected readonly yo = computed(() => {
-    const usuario = this.auth.usuario();
-    return usuario ? this.usuarios.porId(usuario.id) : undefined;
+  /** El usuario de la sesión (lo entregó ms-usuarios al iniciar sesión). */
+  protected readonly yo = this.auth.usuario;
+
+  /** Cuántos temas y comentarios tiene, contando los baneados (GET /api/temas/mios y /api/comentarios/mios). */
+  protected readonly cifras = resource({
+    params: () => ({ usuario: this.auth.usuario()?.id, cambios: this.foro.cambios() }),
+    loader: async () => {
+      const [temas, comentarios] = await Promise.all([this.foro.misTemas(), this.foro.misComentarios()]);
+      return { temas: temas.length, comentarios: comentarios.length };
+    },
   });
 
   protected readonly formDatos = this.fb.group({
@@ -57,6 +65,7 @@ export class Perfil {
   protected readonly errorDatos = signal<string | null>(null);
   protected readonly errorClave = signal<string | null>(null);
   protected readonly verClave = signal(false);
+  protected readonly guardando = signal(false);
 
   private cargado = false;
 
@@ -100,34 +109,42 @@ export class Perfil {
     this.errorDatos.set(null);
   }
 
-  protected guardarDatos(): void {
+  /** PUT /api/usuarios/{id} con nombre, correo, biografía y color. */
+  protected async guardarDatos(): Promise<void> {
     this.errorDatos.set(null);
     if (this.formDatos.invalid) {
       this.formDatos.markAllAsTouched();
       return;
     }
+    this.guardando.set(true);
     try {
-      this.usuarios.actualizarPerfil(this.formDatos.getRawValue());
+      await this.usuarios.actualizarPerfil(this.formDatos.getRawValue());
       this.cargarDatos();
       this.interfaz.exito('Tu perfil quedó actualizado.');
     } catch (e) {
       this.errorDatos.set(mensajeDe(e));
+    } finally {
+      this.guardando.set(false);
     }
   }
 
-  protected cambiarClave(): void {
+  /** PUT /api/usuarios/{id}: ms-usuarios comprueba la contraseña actual. */
+  protected async cambiarClave(): Promise<void> {
     this.errorClave.set(null);
     if (this.formClave.invalid) {
       this.formClave.markAllAsTouched();
       return;
     }
     const { actual, nueva } = this.formClave.getRawValue();
+    this.guardando.set(true);
     try {
-      this.usuarios.cambiarClave(actual, nueva);
+      await this.usuarios.cambiarClave(actual, nueva);
       this.formClave.reset();
       this.interfaz.exito('Contraseña cambiada.');
     } catch (e) {
       this.errorClave.set(mensajeDe(e));
+    } finally {
+      this.guardando.set(false);
     }
   }
 
@@ -142,7 +159,7 @@ export class Perfil {
     });
     if (clave === null) return;
     try {
-      this.usuarios.eliminarMiCuenta(clave);
+      await this.usuarios.eliminarMiCuenta(clave);
       this.interfaz.info('Tu cuenta fue eliminada. Gracias por haber sido parte de Tertulia.');
       this.router.navigate(['/']);
     } catch (e) {
