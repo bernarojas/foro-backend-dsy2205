@@ -1,6 +1,7 @@
 package cl.duoc.foro.usuarios.model;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -45,6 +46,14 @@ public class Usuario {
     @Column(name = "FECHA_REGISTRO", nullable = false)
     private LocalDateTime fechaRegistro;
 
+    /** Texto corto que el usuario muestra en su perfil (opcional). */
+    @Column(name = "BIOGRAFIA", length = 200)
+    private String biografia;
+
+    /** Color del avatar con las iniciales, en formato #RRGGBB. */
+    @Column(name = "COLOR", length = 7)
+    private String color;
+
     @PrePersist
     void alCrear() {
         if (fechaRegistro == null) {
@@ -53,6 +62,15 @@ public class Usuario {
         if (estado == null) {
             estado = EstadoUsuario.ACTIVO;
         }
+    }
+
+    /** Colores que puede tener el avatar (los mismos que ofrece el FrontEnd). */
+    public static final List<String> COLORES = List.of(
+            "#14213d", "#1d4ed8", "#0f766e", "#15803d", "#b45309", "#be123c", "#9d174d", "#7c3aed");
+
+    /** Color para una cuenta que todavía no eligió uno: siempre el mismo para el mismo id. */
+    public static String colorPorDefecto(Long id) {
+        return COLORES.get((int) ((id == null ? 0 : id) % COLORES.size()));
     }
 
     public boolean esAdministrador() {
@@ -79,4 +97,10 @@ public class Usuario {
 
     public LocalDateTime getFechaRegistro() { return fechaRegistro; }
     public void setFechaRegistro(LocalDateTime fechaRegistro) { this.fechaRegistro = fechaRegistro; }
+
+    public String getBiografia() { return biografia; }
+    public void setBiografia(String biografia) { this.biografia = biografia; }
+
+    public String getColor() { return color; }
+    public void setColor(String color) { this.color = color; }
 }
