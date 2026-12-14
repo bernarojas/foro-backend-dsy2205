@@ -397,6 +397,16 @@ a {
   font-size: .9rem;
 }
 
+/* Mientras se espera a un microservicio */
+.cargando {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 2.5rem 1rem;
+  color: var(--t-suave);
+}
+
 .vacio {
   text-align: center;
   padding: 2.5rem 1rem;

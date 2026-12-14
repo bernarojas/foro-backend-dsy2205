@@ -9,19 +9,24 @@
   <h1 class="h3 mb-1"><i class="bi bi-shield-check"></i> Panel de moderación</h1>
   <p class="text-secondary mb-4">Revisa las publicaciones, banea las que incumplen las <a routerLink="/normas">normas</a> y restaura las que se retiraron por error.</p>
 
+  @let datos = resumen.hasValue() ? resumen.value() : null;
+  @if (resumen.error(); as error) {
+    <app-error-carga class="d-block mb-3" [error]="error" (reintentar)="resumen.reload()" />
+  }
+
   <!-- Resumen: 2 columnas en celular, 4 desde tablet -->
   <div class="row g-3 mb-4">
     <div class="col-6 col-md-3">
-      <div class="tarjeta dato-resumen"><strong>{{ moderacion.resumen().temasPublicados }}</strong><span>Temas publicados</span></div>
+      <div class="tarjeta dato-resumen"><strong>{{ datos?.temasPublicados ?? '…' }}</strong><span>Temas publicados</span></div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="tarjeta dato-resumen alerta"><strong>{{ moderacion.resumen().temasBaneados }}</strong><span>Temas baneados</span></div>
+      <div class="tarjeta dato-resumen alerta"><strong>{{ datos?.temasBaneados ?? '…' }}</strong><span>Temas baneados</span></div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="tarjeta dato-resumen"><strong>{{ moderacion.resumen().comentariosPublicados }}</strong><span>Comentarios publicados</span></div>
+      <div class="tarjeta dato-resumen"><strong>{{ datos?.comentariosPublicados ?? '…' }}</strong><span>Comentarios publicados</span></div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="tarjeta dato-resumen alerta"><strong>{{ moderacion.resumen().comentariosBaneados }}</strong><span>Comentarios baneados</span></div>
+      <div class="tarjeta dato-resumen alerta"><strong>{{ datos?.comentariosBaneados ?? '…' }}</strong><span>Comentarios baneados</span></div>
     </div>
   </div>
 
@@ -35,7 +40,7 @@
     <li class="nav-item" role="presentation">
       <button type="button" class="nav-link" role="tab" [class.active]="pestana() === 'historial'"
               [attr.aria-selected]="pestana() === 'historial'" (click)="pestana.set('historial')">
-        <i class="bi bi-clock-history"></i> Historial <span class="badge text-bg-light">{{ moderacion.resumen().acciones }}</span>
+        <i class="bi bi-clock-history"></i> Historial <span class="badge text-bg-light">{{ datos?.acciones ?? '…' }}</span>
       </button>
     </li>
   </ul>
@@ -73,7 +78,12 @@
         </div>
       </div>
 
-      <div class="table-responsive">
+      @if (lista.error(); as error) {
+        <div class="p-3"><app-error-carga [error]="error" (reintentar)="lista.reload()" /></div>
+      } @else if (!lista.hasValue()) {
+        <app-cargando texto="Consultando las publicaciones a ms-moderacion…" />
+      }
+      <div class="table-responsive" [hidden]="!lista.hasValue()">
         <table class="table tabla tabla-apilable">
           <thead>
             <tr>
@@ -108,9 +118,9 @@
                 </td>
                 <td data-titulo="Acciones" class="text-end text-nowrap">
                   @if (p.estado === 'PUBLICADO') {
-                    <button type="button" class="btn btn-sm btn-outline-danger" (click)="banear(p)"><i class="bi bi-slash-circle"></i> Banear</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="enviando()" (click)="banear(p)"><i class="bi bi-slash-circle"></i> Banear</button>
                   } @else {
-                    <button type="button" class="btn btn-sm btn-outline-success" (click)="restaurar(p)"><i class="bi bi-arrow-counterclockwise"></i> Restaurar</button>
+                    <button type="button" class="btn btn-sm btn-outline-success" [disabled]="enviando()" (click)="restaurar(p)"><i class="bi bi-arrow-counterclockwise"></i> Restaurar</button>
                   }
                 </td>
               </tr>
@@ -129,7 +139,12 @@
     <div class="row g-4">
       <div class="col-12 col-lg-9">
         <div class="tarjeta" style="border-top-left-radius: 0">
-          <div class="table-responsive">
+          @if (historial.error(); as error) {
+            <div class="p-3"><app-error-carga [error]="error" (reintentar)="historial.reload()" /></div>
+          } @else if (!historial.hasValue()) {
+            <app-cargando texto="Consultando el historial…" />
+          }
+          <div class="table-responsive" [hidden]="!historial.hasValue()">
             <table class="table tabla tabla-apilable">
               <thead>
                 <tr>
@@ -140,12 +155,14 @@
                 </tr>
               </thead>
               <tbody>
-                @for (registro of moderacion.historial(); track registro.id) {
+                @for (registro of historial.hasValue() ? historial.value() : []; track registro.id) {
                   <tr>
                     <td class="principal" style="min-width: 15rem">
                       <span class="badge text-bg-light border me-1">{{ registro.tipo === 'TEMA' ? 'Tema' : 'Comentario' }}</span>
                       <span class="fw-semibold">{{ registro.referencia }}</span>
-                      <div class="small text-secondary mt-1"><strong>Motivo:</strong> {{ registro.motivo }}</div>
+                      @if (registro.motivo) {
+                        <div class="small text-secondary mt-1"><strong>Motivo:</strong> {{ registro.motivo }}</div>
+                      }
                     </td>
                     <td data-titulo="Acción">
                       <span class="badge" [class.estado-baneado]="registro.accion === 'BANEAR'" [class.estado-publicado]="registro.accion === 'RESTAURAR'">
@@ -167,7 +184,7 @@
         <section class="tarjeta tarjeta-cuerpo">
           <h2 class="titulo-seccion"><i class="bi bi-bar-chart-fill"></i> Acciones por moderador</h2>
           <ul class="list-unstyled mb-0 d-grid gap-2">
-            @for (fila of moderacion.resumen().porModerador; track fila.nombre) {
+            @for (fila of datos?.porModerador ?? []; track fila.nombre) {
               <li class="d-flex justify-content-between gap-2"><span>{{ fila.nombre }}</span><strong>{{ fila.acciones }}</strong></li>
             } @empty {
               <li class="text-secondary">Sin acciones registradas.</li>

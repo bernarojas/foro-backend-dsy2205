@@ -6,7 +6,11 @@
     </ol>
   </nav>
 
-  @if (esEdicion() && !puedeEditar()) {
+  @if (esEdicion() && original.error()) {
+    <app-error-carga [error]="original.error()" (reintentar)="original.reload()" />
+  } @else if (esEdicion() && original.isLoading()) {
+    <app-cargando texto="Trayendo el tema desde ms-foro…" />
+  } @else if (esEdicion() && !puedeEditar()) {
     <div class="tarjeta vacio">
       <img src="imagenes/vacio.svg" alt="">
       <h1 class="h4">No puedes modificar este tema</h1>
@@ -69,9 +73,13 @@
           </div>
 
           <div class="d-flex flex-column flex-sm-row gap-2">
-            <button type="submit" class="btn btn-primary">
-              <i class="bi" [class.bi-send]="!esEdicion()" [class.bi-check-lg]="esEdicion()"></i>
-              {{ esEdicion() ? 'Guardar cambios' : 'Publicar tema' }}
+            <button type="submit" class="btn btn-primary" [disabled]="guardando()">
+              @if (guardando()) {
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Guardando…
+              } @else {
+                <i class="bi" [class.bi-send]="!esEdicion()" [class.bi-check-lg]="esEdicion()"></i>
+                {{ esEdicion() ? 'Guardar cambios' : 'Publicar tema' }}
+              }
             </button>
             <a class="btn btn-outline-secondary" [routerLink]="esEdicion() ? ['/temas', id()] : ['/']">Cancelar</a>
           </div>

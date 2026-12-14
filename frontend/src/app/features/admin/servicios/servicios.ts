@@ -1,157 +1,152 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AuthService } from '../../../core/services/auth.service';
-import {
-  BackendService,
-  LoginApi,
-  Respuesta,
-  ResumenModeracionApi,
-  ResumenRolApi,
-  Servicio,
-} from '../../../core/services/backend.service';
-import { correo, mensajeDeError, obligatorio } from '../../../core/validators/validadores';
+import { firstValueFrom } from 'rxjs';
+import { MICROSERVICIOS, Microservicio, Servicio, aErrorForo } from '../../../core/api/api';
+import { RegistroPeticiones } from '../../../core/api/registro-peticiones';
+import { SesionStore } from '../../../core/api/sesion.store';
+import { ErrorForo } from '../../../core/models/modelos';
+import { ForoRepository } from '../../../core/repositories/foro.repository';
+import { ModeracionRepository } from '../../../core/repositories/moderacion.repository';
+import { UsuariosRepository } from '../../../core/repositories/usuarios.repository';
 
-interface TarjetaServicio {
-  servicio: Servicio;
-  nombre: string;
-  puerto: number;
-  descripcion: string;
+interface Dato {
+  etiqueta: string;
+  valor: string;
+}
+
+interface TarjetaServicio extends Microservicio {
   /** null mientras no se ha consultado. */
   enLinea: boolean | null;
   codigo: number;
   milisegundos: number;
   /** Lo que respondió, ya resumido para mostrar. */
-  datos: { etiqueta: string; valor: string }[];
+  datos: Dato[];
+  /** Consultas que exigen el token JWT de la sesión. */
+  protegidos: Dato[];
+  error: string | null;
 }
 
-const TARJETAS: TarjetaServicio[] = [
-  { servicio: 'usuarios', nombre: 'ms-usuarios', puerto: 8081, descripcion: 'Usuarios, roles e inicio de sesión', enLinea: null, codigo: 0, milisegundos: 0, datos: [] },
-  { servicio: 'foro', nombre: 'ms-foro', puerto: 8082, descripcion: 'Categorías, temas y comentarios', enLinea: null, codigo: 0, milisegundos: 0, datos: [] },
-  { servicio: 'moderacion', nombre: 'ms-moderacion', puerto: 8083, descripcion: 'Baneos, restauraciones e historial', enLinea: null, codigo: 0, milisegundos: 0, datos: [] },
-];
-
 /**
- * Conexión con el BackEnd (solo ADMINISTRADOR): hace peticiones HTTP reales a los tres
- * microservicios para comprobar que los contenedores se comunican entre sí y con Oracle.
- * El resto de la aplicación sigue trabajando con arreglos.
+ * Conexión con el BackEnd (solo ADMINISTRADOR). Toda la aplicación trabaja con los tres
+ * microservicios; esta pantalla muestra si cada uno responde, qué datos entrega de Oracle
+ * y la lista en vivo de las peticiones HTTP que hizo el FrontEnd (las anota el interceptor).
  */
 @Component({
   selector: 'app-admin-servicios',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe],
   templateUrl: './servicios.html',
 })
-export class AdminServicios {
-  protected readonly backend = inject(BackendService);
-  private readonly auth = inject(AuthService);
-  private readonly fb = inject(NonNullableFormBuilder);
+export class AdminServicios implements OnInit {
+  protected readonly registro = inject(RegistroPeticiones);
+  protected readonly sesion = inject(SesionStore);
+  private readonly http = inject(HttpClient);
+  private readonly usuariosApi = inject(UsuariosRepository);
+  private readonly foroApi = inject(ForoRepository);
+  private readonly moderacionApi = inject(ModeracionRepository);
 
-  protected readonly tarjetas = signal<TarjetaServicio[]>(TARJETAS);
+  protected readonly tarjetas = signal<TarjetaServicio[]>(
+    Object.values(MICROSERVICIOS).map((ms) => ({
+      ...ms,
+      enLinea: null,
+      codigo: 0,
+      milisegundos: 0,
+      datos: [],
+      protegidos: [],
+      error: null,
+    })),
+  );
   protected readonly consultando = signal(false);
 
-  // Consulta con sesión (token JWT)
-  protected readonly form = this.fb.group({
-    email: [this.auth.usuario()?.email ?? '', [obligatorio, correo]],
-    password: ['', [obligatorio]],
-  });
-  protected readonly ingresando = signal(false);
-  protected readonly errorSesion = signal<string | null>(null);
-  protected readonly sesion = signal<LoginApi | null>(null);
-  protected readonly porRol = signal<Respuesta<ResumenRolApi[]> | null>(null);
-  protected readonly moderacion = signal<Respuesta<ResumenModeracionApi> | null>(null);
-
-  constructor() {
+  ngOnInit(): void {
     void this.consultar();
   }
 
-  protected error(campo: 'email' | 'password'): string | null {
-    return mensajeDeError(this.form.controls[campo]);
-  }
-
-  /** Consultas públicas a los tres microservicios (cada una lee de Oracle o confirma que el servicio está arriba). */
+  /** Una consulta pública y otra con el token de la sesión a cada microservicio, en paralelo. */
   protected async consultar(): Promise<void> {
     this.consultando.set(true);
-    const [roles, categorias, estado] = await Promise.all([
-      this.backend.roles(),
-      this.backend.categorias(),
-      this.backend.estadoModeracion(),
-    ]);
-
-    this.actualizar('usuarios', roles, (lista) => [
-      { etiqueta: 'Roles en FORO_ROL', valor: String(lista.length) },
-      { etiqueta: 'Usuarios en FORO_USUARIO', valor: String(lista.reduce((suma, r) => suma + r.cantidadUsuarios, 0)) },
-    ]);
-    this.actualizar('foro', categorias, (lista) => [
-      { etiqueta: 'Categorías en FORO_CATEGORIA', valor: String(lista.length) },
-      { etiqueta: 'Temas publicados', valor: String(lista.reduce((suma, c) => suma + c.cantidadTemas, 0)) },
-      { etiqueta: 'Comentarios publicados', valor: String(lista.reduce((suma, c) => suma + c.cantidadComentarios, 0)) },
-    ]);
-    this.actualizar('moderacion', estado, (e) => [
-      { etiqueta: 'Servicio', valor: e.servicio },
-      { etiqueta: 'Hora del contenedor', valor: e.hora.slice(11, 19) },
+    await Promise.all([
+      this.probar(
+        'usuarios',
+        async () => {
+          const roles = await this.usuariosApi.roles();
+          return [
+            { etiqueta: 'Roles en FORO_ROL', valor: String(roles.length) },
+            { etiqueta: 'Usuarios en FORO_USUARIO', valor: String(roles.reduce((suma, r) => suma + r.cantidadUsuarios, 0)) },
+          ];
+        },
+        async () => {
+          const filas = await this.usuariosApi.resumenPorRol();
+          return filas.map((f) => ({ etiqueta: `${f.rol}`, valor: `${f.activos} activos · ${f.bloqueados} bloq.` }));
+        },
+      ),
+      this.probar(
+        'foro',
+        async () => {
+          const categorias = await this.foroApi.categorias();
+          return [
+            { etiqueta: 'Categorías en FORO_CATEGORIA', valor: String(categorias.length) },
+            { etiqueta: 'Temas publicados', valor: String(categorias.reduce((suma, c) => suma + c.temas, 0)) },
+            { etiqueta: 'Comentarios publicados', valor: String(categorias.reduce((suma, c) => suma + c.comentarios, 0)) },
+          ];
+        },
+        async () => [
+          { etiqueta: 'Mis temas (GET /temas/mios)', valor: String((await this.foroApi.misTemas()).length) },
+        ],
+      ),
+      this.probar(
+        'moderacion',
+        async () => {
+          const estado = await firstValueFrom(
+            this.http.get<{ servicio: string; hora: string }>(`${MICROSERVICIOS.moderacion.ruta}/estado`),
+          ).catch((e: unknown) => {
+            throw aErrorForo(e);
+          });
+          return [
+            { etiqueta: 'Servicio', valor: estado.servicio },
+            { etiqueta: 'Hora del contenedor', valor: estado.hora.slice(11, 19) },
+          ];
+        },
+        async () => {
+          const r = await this.moderacionApi.resumen();
+          return [
+            { etiqueta: 'Temas baneados', valor: String(r.temasBaneados) },
+            { etiqueta: 'Comentarios baneados', valor: String(r.comentariosBaneados) },
+            { etiqueta: 'Acciones en FORO_MODERACION', valor: String(r.acciones) },
+          ];
+        },
+      ),
     ]);
     this.consultando.set(false);
   }
 
-  /** Inicio de sesión real y, con el token, dos consultas protegidas en microservicios distintos. */
-  protected async consultarConSesion(): Promise<void> {
-    this.errorSesion.set(null);
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
+  private async probar(servicio: Servicio, publica: () => Promise<Dato[]>, protegida: () => Promise<Dato[]>): Promise<void> {
+    const inicio = performance.now();
+    try {
+      const datos = await publica();
+      const milisegundos = Math.round(performance.now() - inicio);
+      let protegidos: Dato[] = [];
+      try {
+        protegidos = await protegida();
+      } catch (e) {
+        protegidos = [{ etiqueta: 'Consulta con token', valor: e instanceof ErrorForo ? `HTTP ${e.codigo}` : 'error' }];
+      }
+      this.actualizar(servicio, { enLinea: true, codigo: 200, milisegundos, datos, protegidos, error: null });
+    } catch (e) {
+      const error = e instanceof ErrorForo ? e : new ErrorForo('Error inesperado.');
+      this.actualizar(servicio, {
+        enLinea: false,
+        codigo: error.codigo,
+        milisegundos: Math.round(performance.now() - inicio),
+        datos: [],
+        protegidos: [],
+        error: error.message,
+      });
     }
-    this.ingresando.set(true);
-    const { email, password } = this.form.getRawValue();
-    const login = await this.backend.iniciarSesion(email.trim().toLowerCase(), password);
-
-    if (!login.ok || !login.datos) {
-      this.sesion.set(null);
-      this.porRol.set(null);
-      this.moderacion.set(null);
-      this.errorSesion.set(
-        login.codigo === 0 || login.codigo >= 500
-          ? 'ms-usuarios no respondió. Revisa que los contenedores estén arriba.'
-          : `${login.mensaje ?? 'No se pudo iniciar sesión'} (HTTP ${login.codigo}).`,
-      );
-      this.ingresando.set(false);
-      return;
-    }
-
-    this.sesion.set(login.datos);
-    this.form.controls.password.reset();
-    const [porRol, moderacion] = await Promise.all([
-      this.backend.resumenRoles(login.datos.token),
-      this.backend.resumenModeracion(login.datos.token),
-    ]);
-    this.porRol.set(porRol);
-    this.moderacion.set(moderacion);
-    this.ingresando.set(false);
   }
 
-  protected cerrarSesionBackend(): void {
-    this.sesion.set(null);
-    this.porRol.set(null);
-    this.moderacion.set(null);
-  }
-
-  private actualizar<T>(
-    servicio: Servicio,
-    respuesta: Respuesta<T>,
-    resumir: (datos: T) => { etiqueta: string; valor: string }[],
-  ): void {
-    this.tarjetas.update((lista) =>
-      lista.map((tarjeta) =>
-        tarjeta.servicio !== servicio
-          ? tarjeta
-          : {
-              ...tarjeta,
-              enLinea: respuesta.ok,
-              codigo: respuesta.codigo,
-              milisegundos: respuesta.milisegundos,
-              datos: respuesta.ok && respuesta.datos !== null ? resumir(respuesta.datos) : [],
-            },
-      ),
-    );
+  private actualizar(servicio: Servicio, cambios: Partial<TarjetaServicio>): void {
+    this.tarjetas.update((lista) => lista.map((t) => (t.servicio === servicio ? { ...t, ...cambios } : t)));
   }
 }

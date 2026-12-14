@@ -4,7 +4,6 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/ro
 import { filter } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { ForoService } from '../../core/services/foro.service';
-import { DatosService } from '../../core/services/datos.service';
 import { InterfazService } from '../../core/services/interfaz.service';
 import { Avatar, EtiquetaRol } from '../compartidos';
 
@@ -18,7 +17,6 @@ export class Navbar {
   protected readonly auth = inject(AuthService);
   protected readonly foro = inject(ForoService);
   private readonly interfaz = inject(InterfazService);
-  private readonly datos = inject(DatosService);
   private readonly router = inject(Router);
 
   /** Menú desplegado en pantallas chicas. */
@@ -41,7 +39,7 @@ export class Navbar {
   protected buscar(evento: Event, campo: HTMLInputElement): void {
     evento.preventDefault();
     const texto = campo.value.trim();
-    this.router.navigate(['/buscar'], { queryParams: texto ? { q: texto } : {} });
+    void this.router.navigate(['/buscar'], { queryParams: texto ? { q: texto } : {} });
     campo.value = '';
     campo.blur();
   }
@@ -49,20 +47,6 @@ export class Navbar {
   protected cerrarSesion(): void {
     this.auth.cerrarSesion();
     this.interfaz.info('Cerraste tu sesión. ¡Vuelve pronto!');
-    this.router.navigate(['/']);
-  }
-
-  /** Solo ADMINISTRADOR: vuelve a los datos de ejemplo (útil antes de una demostración). */
-  protected async restablecerDatos(): Promise<void> {
-    const respuesta = await this.interfaz.confirmar({
-      titulo: 'Restablecer datos de ejemplo',
-      mensaje: 'Se borrarán todos los cambios hechos en este navegador (cuentas, temas, comentarios y moderación) y el foro volverá a sus datos iniciales. Tendrás que ingresar de nuevo.',
-      textoConfirmar: 'Restablecer',
-      peligro: true,
-    });
-    if (respuesta === null) return;
-    this.datos.restablecer();
-    this.interfaz.info('El foro volvió a sus datos de ejemplo.');
-    this.router.navigate(['/']);
+    void this.router.navigate(['/']);
   }
 }

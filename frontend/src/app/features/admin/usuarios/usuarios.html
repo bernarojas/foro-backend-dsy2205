@@ -16,12 +16,12 @@
 
   <!-- Resumen por rol: 1 columna en celular, 3 desde tablet -->
   <div class="row g-3 mb-4">
-    @for (fila of usuarios.resumenPorRol(); track fila.rol.id) {
+    @for (fila of resumen.hasValue() ? resumen.value() : []; track fila.rolId) {
       <div class="col-12 col-md-4">
         <div class="tarjeta dato-resumen">
           <div class="d-flex justify-content-between align-items-start gap-2">
             <div><strong>{{ fila.total }}</strong><span>{{ fila.activos }} activos · {{ fila.bloqueados }} bloqueados</span></div>
-            <app-rol [rol]="fila.rol.nombre" />
+            <app-rol [rol]="fila.rol" />
           </div>
         </div>
       </div>
@@ -57,7 +57,7 @@
             <label class="form-label" for="rolId">Rol <span class="text-danger">*</span></label>
             <select id="rolId" class="form-select" formControlName="rolId" [class.is-invalid]="error('rolId')">
               <option [ngValue]="0" disabled>Elige un rol…</option>
-              @for (rol of usuarios.listaRoles(); track rol.id) {
+              @for (rol of usuarios.roles(); track rol.id) {
                 <option [ngValue]="rol.id">{{ rol.nombre }}</option>
               }
             </select>
@@ -83,7 +83,7 @@
             <app-requisitos-clave [valor]="form.controls.password.value" />
           </div>
           <div class="col-12 d-flex flex-column flex-sm-row gap-2">
-            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Crear usuario</button>
+            <button type="submit" class="btn btn-primary" [disabled]="enviando()"><i class="bi bi-check-lg"></i> Crear usuario</button>
             <button type="button" class="btn btn-outline-secondary" (click)="creando.set(false)">Cancelar</button>
           </div>
         </div>
@@ -104,7 +104,7 @@
           <label class="form-label" for="filtroRol">Rol</label>
           <select id="filtroRol" class="form-select" (change)="rolId.set(+valor($event))">
             <option value="0">Todos</option>
-            @for (rol of usuarios.listaRoles(); track rol.id) {
+            @for (rol of usuarios.roles(); track rol.id) {
               <option [value]="rol.id">{{ rol.nombre }}</option>
             }
           </select>
@@ -120,7 +120,12 @@
       </div>
     </div>
 
-    <div class="table-responsive">
+    @if (datos.error(); as error) {
+      <div class="p-3"><app-error-carga [error]="error" (reintentar)="datos.reload()" /></div>
+    } @else if (!datos.hasValue()) {
+      <app-cargando texto="Consultando las cuentas a ms-usuarios…" />
+    }
+    <div class="table-responsive" [hidden]="!datos.hasValue()">
       <table class="table tabla tabla-apilable">
         <thead>
           <tr>
@@ -151,8 +156,8 @@
               </td>
               <td data-titulo="Rol">
                 <label class="visually-hidden" [for]="'rol-' + usuario.id">Rol de {{ usuario.nombre }}</label>
-                <select [id]="'rol-' + usuario.id" class="form-select form-select-sm" style="min-width: 9.5rem" (change)="cambiarRol(usuario, $event)">
-                  @for (rol of usuarios.listaRoles(); track rol.id) {
+                <select [id]="'rol-' + usuario.id" class="form-select form-select-sm" style="min-width: 9.5rem" [disabled]="enviando()" (change)="cambiarRol(usuario, $event)">
+                  @for (rol of usuarios.roles(); track rol.id) {
                     <option [value]="rol.id" [selected]="rol.id === usuario.rolId">{{ rol.nombre }}</option>
                   }
                 </select>
@@ -166,12 +171,12 @@
               <td data-titulo="Registro" class="text-nowrap small">{{ usuario.fechaRegistro | date: 'dd/MM/y' }}</td>
               <td data-titulo="Acciones" class="text-end text-nowrap">
                 <button type="button" class="btn btn-sm btn-icono" [class.btn-outline-warning]="usuario.estado === 'ACTIVO'"
-                        [class.btn-outline-success]="usuario.estado === 'BLOQUEADO'" (click)="cambiarEstado(usuario)"
+                        [class.btn-outline-success]="usuario.estado === 'BLOQUEADO'" [disabled]="enviando()" (click)="cambiarEstado(usuario)"
                         [title]="usuario.estado === 'ACTIVO' ? 'Bloquear' : 'Desbloquear'"
                         [attr.aria-label]="(usuario.estado === 'ACTIVO' ? 'Bloquear a ' : 'Desbloquear a ') + usuario.nombre">
                   <i class="bi" [class.bi-lock]="usuario.estado === 'ACTIVO'" [class.bi-unlock]="usuario.estado === 'BLOQUEADO'"></i>
                 </button>
-                <button type="button" class="btn btn-sm btn-icono btn-outline-danger ms-1" (click)="eliminar(usuario)"
+                <button type="button" class="btn btn-sm btn-icono btn-outline-danger ms-1" [disabled]="enviando()" (click)="eliminar(usuario)"
                         title="Eliminar" [attr.aria-label]="'Eliminar a ' + usuario.nombre">
                   <i class="bi bi-trash"></i>
                 </button>

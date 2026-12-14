@@ -34,6 +34,14 @@
   <!-- Categorías: 1 columna en celular, 2 en tablet, 3 en escritorio -->
   <section aria-labelledby="tituloCategorias" class="mb-5">
     <h2 class="titulo-seccion" id="tituloCategorias"><i class="bi bi-grid-fill"></i> Categorías</h2>
+    @if (foro.errorCategorias(); as mensaje) {
+      <div class="alert alert-warning" role="alert">
+        <i class="bi bi-plug-fill"></i> {{ mensaje }}
+        <button type="button" class="btn btn-sm btn-outline-dark ms-2" (click)="foro.cargarCategorias()">Reintentar</button>
+      </div>
+    } @else if (!foro.categoriasCargadas()) {
+      <app-cargando texto="Consultando las categorías a ms-foro…" />
+    }
     <div class="row g-3">
       @for (categoria of foro.categorias(); track categoria.id) {
         <div class="col-12 col-md-6 col-lg-4">
@@ -63,7 +71,13 @@
         <a class="btn btn-sm btn-outline-primary" routerLink="/buscar">Ver todos los temas</a>
       </div>
       <div class="tarjeta">
-        <app-lista-temas [temas]="recientes()" />
+        @if (recientes.error()) {
+          <div class="p-3"><app-error-carga [error]="recientes.error()" (reintentar)="recientes.reload()" /></div>
+        } @else if (recientes.hasValue()) {
+          <app-lista-temas [temas]="recientes.value()" />
+        } @else {
+          <app-cargando texto="Buscando las conversaciones…" />
+        }
       </div>
     </section>
 
@@ -71,16 +85,22 @@
       <div class="lateral-fijo d-grid gap-4">
         <section class="tarjeta tarjeta-cuerpo" aria-labelledby="tituloComentados">
           <h2 class="titulo-seccion" id="tituloComentados"><i class="bi bi-fire"></i> Los más comentados</h2>
-          <ol class="lista-compacta">
-            @for (tema of masComentados(); track tema.id) {
-              <li>
-                <div>
-                  <a [routerLink]="['/temas', tema.id]">{{ tema.titulo }}</a>
-                  <div class="small text-secondary">{{ tema.comentarios }} respuestas · {{ tema.categoria?.nombre }}</div>
-                </div>
-              </li>
-            }
-          </ol>
+          @if (masComentados.error()) {
+            <app-error-carga [error]="masComentados.error()" (reintentar)="masComentados.reload()" />
+          } @else if (masComentados.hasValue()) {
+            <ol class="lista-compacta">
+              @for (tema of masComentados.value(); track tema.id) {
+                <li>
+                  <div>
+                    <a [routerLink]="['/temas', tema.id]">{{ tema.titulo }}</a>
+                    <div class="small text-secondary">{{ tema.comentarios }} respuestas · {{ tema.categoria?.nombre }}</div>
+                  </div>
+                </li>
+              }
+            </ol>
+          } @else {
+            <app-cargando />
+          }
         </section>
 
         <section class="tarjeta tarjeta-cuerpo">

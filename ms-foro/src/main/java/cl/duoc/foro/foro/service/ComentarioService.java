@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import cl.duoc.foro.foro.dto.ComentarioRequest;
 import cl.duoc.foro.foro.dto.ComentarioResponse;
+import cl.duoc.foro.foro.dto.MiComentarioResponse;
 import cl.duoc.foro.foro.exception.ApiException;
 import cl.duoc.foro.foro.model.Comentario;
 import cl.duoc.foro.foro.model.EstadoPublicacion;
@@ -33,8 +34,15 @@ public class ComentarioService {
     @Transactional(readOnly = true)
     public List<ComentarioResponse> listarDelTema(Long temaId, UsuarioSesion sesion) {
         temas.buscarVisible(temaId, sesion);
-        return comentarios.findByTemaIdAndEstadoOrderByFechaCreacionAsc(temaId, EstadoPublicacion.PUBLICADO)
-                .stream().map(ComentarioResponse::de).toList();
+        return temas.comentariosVisibles(temaId, sesion);
+    }
+
+    /** Los comentarios del usuario de la sesión, incluidos los baneados, del más nuevo al más antiguo. */
+    @Transactional(readOnly = true)
+    public List<MiComentarioResponse> delAutor(Long autorId) {
+        return comentarios.findByAutorIdOrderByFechaCreacionDesc(autorId).stream()
+                .map(MiComentarioResponse::de)
+                .toList();
     }
 
     @Transactional(readOnly = true)

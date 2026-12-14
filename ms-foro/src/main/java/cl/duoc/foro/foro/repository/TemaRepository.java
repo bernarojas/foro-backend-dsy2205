@@ -15,12 +15,16 @@ public interface TemaRepository extends JpaRepository<Tema, Long> {
 
     /**
      * Búsqueda de temas publicados con filtros opcionales: texto (en el título o
-     * el contenido), categoría y autor. Trae también cuántos comentarios tiene cada uno.
-     * Cada fila: [Tema, cantidadComentarios].
+     * el contenido), categoría y autor. Trae también cuántos comentarios publicados
+     * tiene cada uno y la fecha del último.
+     * Cada fila: [Tema, cantidadComentarios, ultimoComentario].
      */
     @Query("""
             SELECT t,
                    (SELECT COUNT(c) FROM Comentario c
+                     WHERE c.tema = t
+                       AND c.estado = cl.duoc.foro.foro.model.EstadoPublicacion.PUBLICADO),
+                   (SELECT MAX(c.fechaCreacion) FROM Comentario c
                      WHERE c.tema = t
                        AND c.estado = cl.duoc.foro.foro.model.EstadoPublicacion.PUBLICADO)
             FROM Tema t
@@ -35,11 +39,29 @@ public interface TemaRepository extends JpaRepository<Tema, Long> {
                           @Param("autorId") Long autorId);
 
     /**
-     * Los temas publicados con más comentarios (los más activos del foro).
-     * Cada fila: [Tema, cantidadComentarios].
+     * Todos los temas de un autor, incluidos los baneados (los ve solo él en "Mis publicaciones").
+     * Cada fila: [Tema, cantidadComentarios, ultimoComentario].
      */
     @Query("""
-            SELECT t, COUNT(c.id)
+            SELECT t,
+                   (SELECT COUNT(c) FROM Comentario c
+                     WHERE c.tema = t
+                       AND c.estado = cl.duoc.foro.foro.model.EstadoPublicacion.PUBLICADO),
+                   (SELECT MAX(c.fechaCreacion) FROM Comentario c
+                     WHERE c.tema = t
+                       AND c.estado = cl.duoc.foro.foro.model.EstadoPublicacion.PUBLICADO)
+            FROM Tema t
+            WHERE t.autorId = :autorId
+            ORDER BY t.fechaCreacion DESC
+            """)
+    List<Object[]> delAutor(@Param("autorId") Long autorId);
+
+    /**
+     * Los temas publicados con más comentarios (los más activos del foro).
+     * Cada fila: [Tema, cantidadComentarios, ultimoComentario].
+     */
+    @Query("""
+            SELECT t, COUNT(c.id), MAX(c.fechaCreacion)
             FROM Tema t
                  LEFT JOIN Comentario c ON c.tema = t
                         AND c.estado = cl.duoc.foro.foro.model.EstadoPublicacion.PUBLICADO

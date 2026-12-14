@@ -1,23 +1,25 @@
 # Tertulia · Sistema de Foros en Línea
 
-Actividad sumativa **"Desarrollando nuestro proyecto bajo lineamientos empresariales"**
-(Desarrollo Full Stack III, DSY2205, Semana 5). Continúa la entrega de la Semana 2.
+Actividad sumativa **"Presentando el desarrollo Full Stack Final"** (Desarrollo Full Stack III,
+DSY2205, Experiencia 3, Semana 8). Continúa las entregas de las Semanas 2 y 5 y agrega las
+**pruebas unitarias del FrontEnd con Karma** y su análisis con **SonarQube instalado en el equipo**
+(cobertura de 98,9 %, quality gate aprobado y 0 problemas; ver [Pruebas unitarias y SonarQube](#pruebas-unitarias-y-sonarqube)).
 
 Aplicación Full Stack de un foro en línea:
 
 | Parte | Tecnología | Puerto local | Qué hace |
 |---|---|---|---|
-| `frontend` | Angular 22 + Bootstrap 5 | 8084 | La aplicación web **Tertulia**: todas las pantallas, validaciones y reglas de negocio, con los datos en arreglos |
+| `frontend` | Angular 22 + Bootstrap 5 | 8084 | La aplicación web **Tertulia**: todas las pantallas y validaciones; lee y guarda toda su información a través de los tres microservicios |
 | `ms-usuarios` | Spring Boot 3.3 | 8081 | Control de usuarios (crear, modificar, eliminar), roles e **inicio de sesión** |
 | `ms-foro` | Spring Boot 3.3 | 8082 | **Búsqueda, visualización, publicación y comentarios** de temas, más sus categorías |
 | `ms-moderacion` | Spring Boot 3.3 | 8083 | **Gestión de publicaciones y comentarios** por el equipo de moderación: banear, restaurar e historial |
 | `arquetipo` | Maven Archetype | | El arquetipo con el que se generan los microservicios |
 | `database` | Oracle | 1521 | Script de la base (usuario `FORO`, 6 tablas y datos de prueba) |
 
-Como pide la actividad, **el FrontEnd maneja la información con arreglos** y el BackEnd se prueba con
-Postman. Además, el administrador tiene la pantalla **Conexión con el BackEnd**, que hace peticiones
-HTTP reales desde el contenedor del FrontEnd a los tres microservicios para comprobar que los
-contenedores se comunican entre sí y con Oracle.
+**El FrontEnd maneja toda su información a través de las APIs**: cada pantalla llama por HTTP a
+`ms-usuarios`, `ms-foro` o `ms-moderacion`, que leen y guardan en Oracle. No quedan datos en arreglos.
+El BackEnd también se prueba con Postman, y el administrador tiene la pantalla **Conexión con el
+BackEnd**, que muestra el estado de cada microservicio y, en vivo, cada petición que hace la aplicación.
 
 ```
         Navegador                                Postman
@@ -26,7 +28,7 @@ contenedores se comunican entre sí y con Oracle.
    ┌─────────────────┐            ┌────────────┬────────────┬───────────────┐
    │ frontend :8084  │ /servicios │ms-usuarios │  ms-foro   │ ms-moderacion │
    │ Angular + nginx │ ─────────► │   :8081    │   :8082    │     :8083     │
-   │ datos: arreglos │  (proxy)   └─────┬──────┴─────┬──────┴───────┬───────┘
+   │ datos: las APIs │  (proxy)   └─────┬──────┴─────┬──────┴───────┬───────┘
    └─────────────────┘                  │ JPA        │ JPA          │ JPA
                                         ▼            ▼              ▼
                                   ┌───────────────────────────────────────┐
@@ -56,12 +58,14 @@ foro-backend/
 ├── database/
 │   ├── 01_crear_usuario.sql      # crea el usuario/esquema FORO (como SYSTEM o ADMIN)
 │   ├── 02_script_foro.sql        # tablas + datos de prueba (como FORO)
+│   ├── 03_agregar_perfil_y_apariencia.sql  # agrega biografía/color e ícono/color a una base ya cargada
 │   └── cargar_en_oracle_cloud.sh # carga 02_script_foro.sql en Oracle Cloud con Docker y el wallet
 ├── postman/Foro-DSY2205.postman_collection.json
 ├── docs/
 │   ├── ORACLE_CLOUD.md           # Docker Desktop con la base en Oracle Cloud, paso a paso
-│   ├── GUION_VIDEO.md            # guion para la presentación en Kaltura (7 a 10 min)
-│   └── FLUJO_GIT.md              # cómo se organizó el trabajo en git
+│   ├── GUION_VIDEO.md            # guion para la presentación final en Kaltura (máximo 10 min)
+│   ├── FLUJO_GIT.md              # cómo se organizó el trabajo en git
+│   └── capturas/                 # evidencia de las pruebas unitarias y de SonarQube
 ├── docker-compose.yml            # todo en Docker: Oracle Free + 3 microservicios + frontend
 ├── docker-compose.oracle-cloud.yml   # 3 microservicios + frontend contra Oracle Cloud (wallet)
 └── .env.example                  # variables de la conexión a Oracle Cloud
@@ -133,6 +137,11 @@ npm install
 npm start          # http://localhost:4200
 ```
 
+`npm start` usa `proxy.conf.json`: `/servicios/usuarios`, `/servicios/foro` y `/servicios/moderacion` van
+a `localhost:8081`, `8082` y `8083`, así que los microservicios deben estar en ejecución (por ejemplo
+con `docker compose -f docker-compose.oracle-cloud.yml up -d ms-usuarios ms-foro ms-moderacion`).
+Si uno no responde, la pantalla lo dice y ofrece reintentar.
+
 ### Pantallas
 
 | Pantalla | Ruta | Quién entra |
@@ -196,45 +205,93 @@ La aplicación está organizada por capas, con estos patrones:
 
 | Patrón | Dónde | Para qué |
 |---|---|---|
-| **Repository** | `core/repositories/` | Un repositorio por colección (usuarios, roles, categorías, temas, comentarios, moderación) con las operaciones de un CRUD sobre un **arreglo**. El resto de la aplicación no sabe dónde viven los datos: para conectar el BackEnd bastará con cambiar los repositorios por llamadas HTTP |
-| **Singleton + inyección de dependencias** | `@Injectable({ providedIn: 'root' })` | Una sola instancia de cada repositorio y servicio: toda la aplicación comparte los mismos datos |
-| **Facade (capa de servicios)** | `core/services/` | `AuthService`, `UsuarioService`, `ForoService` y `ModeracionService` reúnen las reglas de negocio y los permisos; las pantallas solo hablan con ellos. Cada uno equivale a un microservicio |
-| **Observer** | signals (`signal`, `computed`) | Las pantallas se actualizan solas cuando cambian los datos o la sesión |
+| **Repository** | `core/repositories/` | Un repositorio por microservicio (`UsuariosRepository`, `ForoRepository`, `ModeracionRepository`): cada método es un endpoint, hace la petición con `HttpClient`, convierte el JSON en los modelos del FrontEnd y los errores HTTP en un mensaje para la pantalla |
+| **Singleton + inyección de dependencias** | `@Injectable({ providedIn: 'root' })` | Una sola instancia de cada repositorio y servicio: toda la aplicación comparte la misma sesión y las mismas categorías |
+| **Facade (capa de servicios)** | `core/services/` | `AuthService`, `UsuarioService`, `ForoService` y `ModeracionService` coordinan los repositorios (por ejemplo, un tema de ms-foro con el color de su autor de ms-usuarios) y deciden qué botones mostrar según el rol; las pantallas solo hablan con ellos |
+| **Observer** | signals (`signal`, `computed`, `resource`) | Las pantallas se actualizan solas cuando cambia la sesión, y vuelven a pedir los datos después de publicar, moderar o eliminar algo |
+| **Interceptor (cadena de responsabilidad)** | `core/api/interceptores.ts` | Agrega el token JWT a cada petición, cierra la sesión si un microservicio responde 401 y anota cada petición para la pantalla "Conexión con el BackEnd" |
 | **MVVM** | `features/` | Cada pantalla es un componente: la plantilla HTML es la vista y la clase es su modelo de vista |
 
 ```
 frontend/src/app/
 ├── core/
 │   ├── models/          # modelos (mismos campos que las tablas de Oracle)
-│   ├── data/            # datos iniciales: los arreglos
-│   ├── repositories/    # patrón Repository sobre los arreglos
-│   ├── services/        # reglas de negocio y permisos por rol
+│   ├── api/             # rutas de los microservicios, sesión (token), interceptores y registro de peticiones
+│   ├── data/            # colores, íconos y la clave de las cuentas de prueba
+│   ├── repositories/    # patrón Repository: las llamadas HTTP a cada microservicio
+│   ├── services/        # fachadas que usan las pantallas, permisos por rol
 │   ├── guards/          # quién puede entrar a cada ruta
 │   └── validators/      # validaciones de los formularios y sus mensajes
 ├── shared/              # barra de navegación, avisos, diálogo, avatar, lista de temas
 └── features/            # las pantallas: auth, cuenta, foro, moderacion, admin
 ```
 
-Los datos parten de los arreglos de `core/data/datos-iniciales.ts` (los mismos registros de prueba
-que el script de Oracle, más algunos extra). Los cambios se guardan también en el almacenamiento del
-navegador para que no se pierdan al recargar; el administrador puede volver a los datos de ejemplo
-desde su menú ("Restablecer datos de ejemplo").
+Lo único que guarda el navegador es la sesión (el token JWT y los datos de la cuenta), para no tener
+que ingresar de nuevo al recargar. Al abrir la aplicación se confirma con `GET /api/auth/me`; si el
+token venció o la cuenta fue bloqueada, la sesión se cierra.
 
 ### Comunicación con el BackEnd
 
-La única pantalla que llama a los microservicios es **Conexión con el BackEnd** (`BackendService` en
-`core/services/backend.service.ts`, con `HttpClient`). El navegador pide `/servicios/<microservicio>/...`
-al mismo nginx que sirve el FrontEnd, y nginx lo reenvía por la red de Docker Compose al contenedor
-que corresponde (`/servicios/foro/categorias` → `ms-foro:8082/api/categorias`). Así no hay problemas de
+Todas las pantallas usan los microservicios. El navegador pide `/servicios/<microservicio>/...` al mismo
+nginx que sirve el FrontEnd, y nginx lo reenvía por la red de Docker Compose al contenedor que
+corresponde (`/servicios/foro/categorias` → `ms-foro:8082/api/categorias`). Así no hay problemas de
 CORS y el FrontEnd no necesita conocer los puertos de los microservicios. En desarrollo (`npm start`)
 hace lo mismo `proxy.conf.json`.
 
-La pantalla muestra:
+| Pantalla | Microservicio y endpoints |
+|---|---|
+| Inicio, categoría, búsqueda | ms-foro: `GET /categorias`, `GET /temas`, `GET /temas/mas-comentados` · ms-usuarios: `GET /roles` (miembros), `GET /usuarios/perfiles` (color de cada autor) |
+| Tema | ms-foro: `GET /temas/{id}`, `POST /temas/{id}/comentarios`, `PUT`/`DELETE` de temas y comentarios · ms-moderacion: banear y restaurar, motivo desde `/moderacion/historial` |
+| Nuevo tema / modificar tema | ms-foro: `POST /temas`, `PUT /temas/{id}` |
+| Ingresar, registro | ms-usuarios: `POST /auth/login`, `POST /usuarios` |
+| Recuperar contraseña | ms-usuarios: `POST /auth/recuperar`, `/auth/verificar-codigo`, `/auth/restablecer` |
+| Mi perfil | ms-usuarios: `PUT /usuarios/{id}` (datos, color, contraseña con la actual), `DELETE /usuarios/{id}` |
+| Mis publicaciones | ms-foro: `GET /temas/mios`, `GET /comentarios/mios` (incluidos los baneados) |
+| Moderación | ms-moderacion: `/moderacion/temas`, `/comentarios`, `/historial`, `/resumen`, banear y restaurar |
+| Admin · usuarios | ms-usuarios: `GET /usuarios`, `/usuarios/resumen-roles`, `POST`/`PUT`/`DELETE /usuarios` · ms-moderacion: publicaciones de cada uno |
+| Admin · categorías | ms-foro: `POST`/`PUT`/`DELETE /categorias` |
+| Conexión con el BackEnd | una consulta pública y otra con token a cada microservicio, y la lista de todas las peticiones que hizo la aplicación con su código y su tiempo |
 
-- el estado de cada microservicio con datos leídos de Oracle (roles, usuarios, categorías, temas);
-- un inicio de sesión real en `ms-usuarios` y, con el token JWT recibido, dos consultas protegidas
-  en `ms-usuarios` y `ms-moderacion` (un USUARIO recibe 403, una clave errónea 401);
-- el registro de cada petición HTTP con su código y su tiempo de respuesta.
+Si un microservicio no responde, la pantalla muestra "No se pudo conectar con ms-…" y un botón para
+reintentar; los errores de validación muestran el mensaje que envió el microservicio.
+
+### Pruebas unitarias y SonarQube
+
+El FrontEnd tiene **236 pruebas unitarias con Karma y Jasmine** (archivos `*.spec.ts` junto a cada
+archivo): validaciones, interceptores, guardas, repositorios (con `HttpTestingController`), servicios y
+todas las pantallas. Desde `frontend/`, `npm run test:ci` las ejecuta en Chrome sin ventana y mide la
+cobertura, que debe ser de al menos un 80 % o el comando falla:
+
+| Sentencias | Ramas | Funciones | Líneas |
+|---|---|---|---|
+| 99,92 % | 96,21 % | 100 % | 100 % |
+
+El análisis estático se hace con **SonarQube Community Build 26.12 instalado en el equipo** (sin
+Docker), con `frontend/sonar-project.properties` y `npm run sonar`. Los pasos están en
+[frontend/README.md](frontend/README.md#análisis-con-sonarqube-instalado-en-el-equipo-sin-docker).
+Resultado del último análisis:
+
+| Quality gate | Cobertura | Bugs | Vulnerabilidades | Code smells | Security hotspots | Duplicación |
+|---|---|---|---|---|---|---|
+| **Aprobado** | **98,9 %** | 0 (A) | 0 (A) | 0 (A) | 0 | 0,0 % |
+
+El primer análisis encontró 11 *bugs* (navegaciones de Angular sin marcar con `void`) y 3 *code
+smells* (cargas asíncronas dentro de constructores). Se corrigieron en la rama
+`feature/correcciones-sonarqube` y el segundo análisis quedó sin problemas.
+
+**Evidencia** (carpeta [docs/capturas](docs/capturas)):
+
+| Captura | Qué muestra |
+|---|---|
+| [01](docs/capturas/01-pruebas-karma-terminal.png) | `npm run test:ci`: 236 pruebas exitosas y el resumen de cobertura |
+| [02](docs/capturas/02-informe-cobertura-karma.png) | Informe HTML de cobertura de Karma, por carpeta |
+| [03](docs/capturas/03-sonarqube-panel-principal.png) | Panel del proyecto en SonarQube: quality gate aprobado |
+| [04](docs/capturas/04-sonarqube-cobertura-por-archivo.png) | Cobertura por archivo en SonarQube |
+| [05](docs/capturas/05-sonarqube-issues-sin-problemas.png) | Sin *issues* abiertos |
+| [06](docs/capturas/06-sonarqube-instalado-local-sin-docker.png) | SonarQube corriendo desde `C:\sonarqube` (puerto 9000), sin contenedores Docker |
+| [07](docs/capturas/07-analisis-sonarqube-terminal.png) | `npm run sonar` terminando con *ANALYSIS SUCCESSFUL* |
+| [08](docs/capturas/08-sonarqube-actividad-analisis.png) | Actividad: los problemas bajan de 14 a 0 entre análisis |
+| [09](docs/capturas/09-sonarqube-version-y-estado.png) | Versión del servidor y estado |
 
 ---
 
@@ -288,8 +345,8 @@ Un esquema `FORO` con seis tablas. Cada microservicio es dueño de las suyas:
 | Microservicio | Tabla | Registros de prueba |
 |---|---|---|
 | ms-usuarios | `FORO_ROL` | 3 (ADMINISTRADOR, MODERADOR, USUARIO) |
-| ms-usuarios | `FORO_USUARIO` | 5 (uno bloqueado) |
-| ms-foro | `FORO_CATEGORIA` | 6 (Programación, Videojuegos, Cine y Series, Deportes, Música, Tecnología y Hardware) |
+| ms-usuarios | `FORO_USUARIO` | 5 (uno bloqueado), con biografía y color del avatar |
+| ms-foro | `FORO_CATEGORIA` | 6 (Programación, Videojuegos, Cine y Series, Deportes, Música, Tecnología y Hardware), con ícono y color |
 | ms-foro | `FORO_TEMA` | 7 |
 | ms-foro | `FORO_COMENTARIO` | 9 |
 | ms-moderacion | `FORO_MODERACION` | 2 (historial de baneos y restauraciones) |
@@ -301,6 +358,10 @@ guardan el id y el nombre de la persona que vienen en el token. `ms-moderacion` 
 Para conectarse con SQL Developer en local: host `localhost`, puerto `1521`, servicio `FREEPDB1`,
 usuario `FORO`, clave `Foro_Duoc_2026`. Para volver los datos a su estado inicial basta con ejecutar
 otra vez `02_script_foro.sql`.
+
+Si la base ya estaba cargada con una versión anterior del script (sin las columnas `BIOGRAFIA`, `COLOR`
+de `FORO_USUARIO` ni `ICONO`, `COLOR` de `FORO_CATEGORIA`), `03_agregar_perfil_y_apariencia.sql` las
+agrega sin borrar los datos. Se puede ejecutar más de una vez.
 
 ### Configuración
 
@@ -325,11 +386,15 @@ El token se obtiene con `POST /api/auth/login`.
 |---|---|---|
 | POST | `/api/auth/login` | Inicio de sesión: devuelve el token y los datos del usuario |
 | GET 🔒 | `/api/auth/me` | La cuenta de la sesión actual |
+| POST | `/api/auth/recuperar` | Genera un código de 6 dígitos para cambiar la contraseña (vale 15 minutos; como no hay correo, viene en la respuesta) |
+| POST | `/api/auth/verificar-codigo` | Comprueba el código (máximo 5 intentos) |
+| POST | `/api/auth/restablecer` | Guarda la contraseña nueva con el código |
 | GET 🔒 | `/api/usuarios?texto=&rol=&estado=` | Listar y filtrar usuarios (ADMINISTRADOR, MODERADOR) |
 | GET 🔒 | `/api/usuarios/resumen-roles` | Cuántos usuarios hay por rol, activos y bloqueados |
+| GET | `/api/usuarios/perfiles?ids=1,2,3` | Perfil público de varias cuentas: nombre, rol, biografía y color del avatar |
 | GET 🔒 | `/api/usuarios/{id}` | Ver una cuenta (la propia, o ADMINISTRADOR/MODERADOR) |
 | POST | `/api/usuarios` | Registrarse (un ADMINISTRADOR puede indicar `rolId`) |
-| PUT 🔒 | `/api/usuarios/{id}` | Modificar (la propia; rol y estado solo ADMINISTRADOR) |
+| PUT 🔒 | `/api/usuarios/{id}` | Modificar (la propia; rol y estado solo ADMINISTRADOR). Para cambiar la propia contraseña se envía también `passwordActual` |
 | DELETE 🔒 | `/api/usuarios/{id}` | Eliminar (la propia, o ADMINISTRADOR) |
 | GET | `/api/roles` · `/api/roles/{id}` | Listar y ver roles |
 | POST · PUT · DELETE 🔒 | `/api/roles` · `/api/roles/{id}` | Administrar roles (ADMINISTRADOR) |
@@ -342,13 +407,14 @@ El token se obtiene con `POST /api/auth/login`.
 | POST · PUT · DELETE 🔒 | `/api/categorias` · `/api/categorias/{id}` | Administrar categorías (ADMINISTRADOR) |
 | GET | `/api/temas?texto=&categoriaId=&autorId=` | Buscar temas (texto en el título o el contenido) |
 | GET | `/api/temas/mas-comentados?limite=5` | Los temas con más comentarios |
-| GET 🔒 | `/api/temas/mios` | Los temas del usuario de la sesión |
+| GET 🔒 | `/api/temas/mios` | Los temas del usuario de la sesión, incluidos los baneados |
 | GET | `/api/temas/{id}` | Ver un tema completo con sus comentarios |
 | POST 🔒 | `/api/temas` | Publicar un tema |
 | PUT 🔒 | `/api/temas/{id}` | Modificar un tema (el autor) |
 | DELETE 🔒 | `/api/temas/{id}` | Eliminar un tema (el autor, MODERADOR o ADMINISTRADOR) |
 | GET | `/api/temas/{id}/comentarios` | Comentarios de un tema |
 | POST 🔒 | `/api/temas/{id}/comentarios` | Comentar un tema |
+| GET 🔒 | `/api/comentarios/mios` | Los comentarios del usuario de la sesión, con el título del tema e incluidos los baneados |
 | GET | `/api/comentarios/{id}` | Ver un comentario |
 | PUT 🔒 | `/api/comentarios/{id}` | Modificar un comentario (el autor) |
 | DELETE 🔒 | `/api/comentarios/{id}` | Eliminar un comentario (el autor, MODERADOR o ADMINISTRADOR) |

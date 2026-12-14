@@ -1,5 +1,7 @@
 package cl.duoc.foro.foro.controller;
 
+import java.util.List;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import cl.duoc.foro.foro.dto.ComentarioRequest;
 import cl.duoc.foro.foro.dto.ComentarioResponse;
+import cl.duoc.foro.foro.dto.MiComentarioResponse;
 import cl.duoc.foro.foro.security.SesionOpcional;
 import cl.duoc.foro.foro.security.UsuarioSesion;
 import cl.duoc.foro.foro.service.ComentarioService;
@@ -25,6 +28,12 @@ public class ComentarioController {
 
     public ComentarioController(ComentarioService service) {
         this.service = service;
+    }
+
+    /** GET /api/comentarios/mios   (los comentarios del usuario de la sesión, incluidos los baneados) */
+    @GetMapping("/mios")
+    public List<MiComentarioResponse> mios(UsuarioSesion sesion) {
+        return service.delAutor(sesion.id());
     }
 
     @GetMapping("/{id}")

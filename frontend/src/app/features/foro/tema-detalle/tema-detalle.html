@@ -1,5 +1,9 @@
 <div class="container pagina">
-  @if (tema(); as tema) {
+  @if (detalle.error()) {
+    <app-error-carga [error]="detalle.error()" (reintentar)="detalle.reload()" />
+  } @else if (!detalle.hasValue()) {
+    <app-cargando texto="Abriendo el tema…" />
+  } @else if (tema(); as tema) {
     <nav aria-label="Ruta de navegación">
       <ol class="breadcrumb migas">
         <li class="breadcrumb-item"><a routerLink="/">Inicio</a></li>
@@ -18,7 +22,7 @@
             <div class="aviso-moderacion mb-3" role="alert">
               <strong><i class="bi bi-slash-circle"></i> Este tema está baneado.</strong>
               No se ve en el foro: solo lo ven su autor y el equipo de moderación.
-              @if (motivoBaneo(); as motivo) {
+              @if (motivoDe('TEMA', tema.id); as motivo) {
                 <div class="mt-1"><strong>Motivo:</strong> {{ motivo }}</div>
               }
             </div>
@@ -55,13 +59,13 @@
                 <a class="btn btn-sm btn-outline-primary" [routerLink]="['/temas', tema.id, 'editar']"><i class="bi bi-pencil"></i> Modificar</a>
               }
               @if (foro.puedeEliminar(tema)) {
-                <button type="button" class="btn btn-sm btn-outline-danger" (click)="eliminarTema()"><i class="bi bi-trash"></i> Eliminar</button>
+                <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="enviando()" (click)="eliminarTema()"><i class="bi bi-trash"></i> Eliminar</button>
               }
               @if (auth.puedeModerar()) {
                 @if (tema.estado === 'PUBLICADO') {
-                  <button type="button" class="btn btn-sm btn-danger ms-sm-auto" (click)="banearTema()"><i class="bi bi-slash-circle"></i> Banear tema</button>
+                  <button type="button" class="btn btn-sm btn-danger ms-sm-auto" [disabled]="enviando()" (click)="banearTema()"><i class="bi bi-slash-circle"></i> Banear tema</button>
                 } @else {
-                  <button type="button" class="btn btn-sm btn-success ms-sm-auto" (click)="restaurarTema()"><i class="bi bi-arrow-counterclockwise"></i> Restaurar tema</button>
+                  <button type="button" class="btn btn-sm btn-success ms-sm-auto" [disabled]="enviando()" (click)="restaurarTema()"><i class="bi bi-arrow-counterclockwise"></i> Restaurar tema</button>
                 }
               }
             </div>
@@ -71,7 +75,7 @@
         <!-- Comentarios -->
         <section aria-labelledby="tituloComentarios">
           <h2 class="titulo-seccion" id="tituloComentarios">
-            <i class="bi bi-chat-dots-fill"></i> {{ publicados() }} {{ publicados() === 1 ? 'respuesta' : 'respuestas' }}
+            <i class="bi bi-chat-dots-fill"></i> {{ tema.comentarios }} {{ tema.comentarios === 1 ? 'respuesta' : 'respuestas' }}
           </h2>
 
           @if (comentarios().length > 0) {
@@ -100,17 +104,20 @@
                           <div class="invalid-feedback">{{ mensaje }}</div>
                         }
                         <div class="d-flex gap-2 mt-2">
-                          <button type="submit" class="btn btn-sm btn-primary">Guardar</button>
+                          <button type="submit" class="btn btn-sm btn-primary" [disabled]="enviando()">Guardar</button>
                           <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cancelarEdicion()">Cancelar</button>
                         </div>
                       </form>
-                    } @else if (puedeLeer(comentario)) {
-                      <p class="texto-publicacion mb-0">{{ comentario.contenido }}</p>
-                      @if (comentario.estado === 'BANEADO' && motivoDe(comentario); as motivo) {
-                        <p class="small text-danger mt-1 mb-0"><strong>Motivo del baneo:</strong> {{ motivo }}</p>
-                      }
                     } @else {
-                      <p class="texto-publicacion fst-italic mb-0">Este comentario fue retirado por el equipo de moderación.</p>
+                      <!-- ms-foro solo envía los comentarios baneados a su autor y a la moderación -->
+                      <p class="texto-publicacion mb-0">{{ comentario.contenido }}</p>
+                      @if (comentario.estado === 'BANEADO') {
+                        @if (motivoDe('COMENTARIO', comentario.id); as motivo) {
+                          <p class="small text-danger mt-1 mb-0"><strong>Motivo del baneo:</strong> {{ motivo }}</p>
+                        } @else if (!auth.puedeModerar()) {
+                          <p class="small text-danger mt-1 mb-0">El equipo de moderación retiró este comentario: solo lo ves tú.</p>
+                        }
+                      }
                     }
 
                     @if (editando() !== comentario.id && (foro.puedeModificar(comentario) || foro.puedeEliminar(comentario) || auth.puedeModerar())) {
@@ -119,13 +126,13 @@
                           <button type="button" class="btn btn-sm btn-link p-0" (click)="empezarEdicion(comentario)">Modificar</button>
                         }
                         @if (foro.puedeEliminar(comentario)) {
-                          <button type="button" class="btn btn-sm btn-link link-danger p-0" (click)="eliminarComentario(comentario)">Eliminar</button>
+                          <button type="button" class="btn btn-sm btn-link link-danger p-0" [disabled]="enviando()" (click)="eliminarComentario(comentario)">Eliminar</button>
                         }
                         @if (auth.puedeModerar()) {
                           @if (comentario.estado === 'PUBLICADO') {
-                            <button type="button" class="btn btn-sm btn-link link-danger p-0" (click)="banearComentario(comentario)">Banear</button>
+                            <button type="button" class="btn btn-sm btn-link link-danger p-0" [disabled]="enviando()" (click)="banearComentario(comentario)">Banear</button>
                           } @else {
-                            <button type="button" class="btn btn-sm btn-link link-success p-0" (click)="restaurarComentario(comentario)">Restaurar</button>
+                            <button type="button" class="btn btn-sm btn-link link-success p-0" [disabled]="enviando()" (click)="restaurarComentario(comentario)">Restaurar</button>
                           }
                         }
                       </div>
@@ -157,7 +164,13 @@
                     </div>
                     <span class="contador" [class.excedido]="nuevo.value.trim().length > largoMaximo">{{ nuevo.value.trim().length }} / {{ largoMaximo }}</span>
                   </div>
-                  <button type="submit" class="btn btn-primary mt-2"><i class="bi bi-send"></i> Publicar respuesta</button>
+                  <button type="submit" class="btn btn-primary mt-2" [disabled]="enviando()">
+                    @if (enviando()) {
+                      <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Publicando…
+                    } @else {
+                      <i class="bi bi-send"></i> Publicar respuesta
+                    }
+                  </button>
                 </div>
               </div>
             </form>
@@ -185,31 +198,34 @@
               <app-avatar [nombre]="tema.autorNombre" [color]="tema.autorColor" [grande]="true" />
               <div style="min-width: 0">
                 <div class="fw-bold">{{ tema.autorNombre }}</div>
-                @if (autor(); as autor) {
+                @if (autor.isLoading()) {
+                  <div class="small text-secondary">Consultando el perfil…</div>
+                } @else if (autor.hasValue() && autor.value(); as autor) {
                   <app-rol [rol]="autor.rol" />
                   <div class="small text-secondary mt-1">En Tertulia desde {{ autor.fechaRegistro | date: "MMMM 'de' y" }}</div>
+                } @else if (autor.error()) {
+                  <div class="small text-secondary">No se pudo consultar el perfil en ms-usuarios.</div>
                 } @else {
                   <div class="small text-secondary">Esta cuenta ya no existe.</div>
                 }
               </div>
             </div>
-            @if (autor(); as autor) {
-              @if (autor.biografia) {
-                <p class="small text-secondary mt-3 mb-0">{{ autor.biografia }}</p>
-              }
-              <div class="d-flex gap-4 mt-3 small">
-                <span><strong>{{ autor.temas }}</strong> temas</span>
-                <span><strong>{{ autor.comentarios }}</strong> comentarios</span>
-              </div>
-              <a class="btn btn-sm btn-outline-primary mt-3" routerLink="/buscar" [queryParams]="{ autor: autor.id }">Ver sus temas</a>
+            @if (autor.hasValue() && autor.value()?.biografia; as biografia) {
+              <p class="small text-secondary mt-3 mb-0">{{ biografia }}</p>
             }
+            @if (lateral.hasValue()) {
+              <div class="mt-3 small">
+                <strong>{{ lateral.value().temasDelAutor }}</strong> {{ lateral.value().temasDelAutor === 1 ? 'tema publicado' : 'temas publicados' }}
+              </div>
+            }
+            <a class="btn btn-sm btn-outline-primary mt-3" routerLink="/buscar" [queryParams]="{ autor: tema.autorId }">Ver sus temas</a>
           </section>
 
-          @if (relacionados().length > 0) {
+          @if (lateral.hasValue() && lateral.value().relacionados.length > 0) {
             <section class="tarjeta tarjeta-cuerpo">
               <h2 class="titulo-seccion"><i class="bi bi-collection-fill"></i> Más de {{ tema.categoria?.nombre }}</h2>
               <ol class="lista-compacta">
-                @for (otro of relacionados(); track otro.id) {
+                @for (otro of lateral.value().relacionados; track otro.id) {
                   <li>
                     <div>
                       <a [routerLink]="['/temas', otro.id]">{{ otro.titulo }}</a>

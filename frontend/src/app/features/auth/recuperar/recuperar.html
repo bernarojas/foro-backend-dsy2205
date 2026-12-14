@@ -31,7 +31,7 @@
                   <div class="form-text">Te enviaremos un código de 6 dígitos.</div>
                 }
               </div>
-              <button type="submit" class="btn btn-primary w-100"><i class="bi bi-envelope"></i> Enviar código</button>
+              <button type="submit" class="btn btn-primary w-100" [disabled]="enviando()"><i class="bi bi-envelope"></i> Enviar código</button>
             </form>
           }
 
@@ -40,7 +40,7 @@
               <div class="small text-secondary mb-1"><i class="bi bi-envelope-open"></i> Correo simulado para <strong>{{ email }}</strong></div>
               <div>Tu código para cambiar la contraseña es:</div>
               <div class="codigo">{{ codigoEnviado() }}</div>
-              <div class="small text-secondary">En la versión conectada al BackEnd este código llega por correo.</div>
+              <div class="small text-secondary">Lo generó ms-usuarios y vence a las {{ expira() | date: 'HH:mm' }}. Como el proyecto no tiene servidor de correo, se muestra aquí.</div>
             </div>
 
             <form [formGroup]="formCodigo" (ngSubmit)="comprobarCodigo()" novalidate>
@@ -53,8 +53,8 @@
                 }
               </div>
               <div class="d-grid gap-2">
-                <button type="submit" class="btn btn-primary">Comprobar código</button>
-                <button type="button" class="btn btn-link" (click)="enviarCodigo()">Enviar un código nuevo</button>
+                <button type="submit" class="btn btn-primary" [disabled]="enviando()">Comprobar código</button>
+                <button type="button" class="btn btn-link" [disabled]="enviando()" (click)="enviarCodigo()">Enviar un código nuevo</button>
                 <button type="button" class="btn btn-link text-secondary" (click)="volverAlCorreo()">Usar otro correo</button>
               </div>
             </form>
@@ -85,7 +85,7 @@
                   <div class="invalid-feedback">{{ mensaje }}</div>
                 }
               </div>
-              <button type="submit" class="btn btn-primary w-100"><i class="bi bi-check-lg"></i> Guardar contraseña nueva</button>
+              <button type="submit" class="btn btn-primary w-100" [disabled]="enviando()"><i class="bi bi-check-lg"></i> Guardar contraseña nueva</button>
             </form>
           }
         }

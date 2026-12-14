@@ -1,15 +1,16 @@
-import { Component, computed, effect, inject, input, numberAttribute, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, numberAttribute, resource, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { mensajeDe } from '../../../core/models/modelos';
 import { ForoService } from '../../../core/services/foro.service';
 import { InterfazService } from '../../../core/services/interfaz.service';
 import { largo, mensajeDeError, obligatorio } from '../../../core/validators/validadores';
+import { Cargando, ErrorCarga } from '../../../shared/compartidos';
 
 /** Formulario para publicar un tema nuevo o modificar uno propio (misma pantalla, dos rutas). */
 @Component({
   selector: 'app-tema-form',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, Cargando, ErrorCarga],
   templateUrl: './tema-form.html',
 })
 export class TemaForm {
@@ -30,13 +31,21 @@ export class TemaForm {
   });
 
   protected readonly esEdicion = computed(() => this.id() > 0);
-  protected readonly tema = computed(() => (this.esEdicion() ? this.foro.tema(this.id()) : undefined));
+
+  /** En edición, GET /api/temas/{id} para rellenar el formulario. */
+  protected readonly original = resource({
+    params: () => (this.esEdicion() ? this.id() : undefined),
+    loader: ({ params }) => this.foro.tema(params),
+  });
+
+  protected readonly tema = computed(() => (this.original.hasValue() ? this.original.value() : null));
   /** En edición: el tema existe, es del usuario y no está baneado. */
   protected readonly puedeEditar = computed(() => {
     const tema = this.tema();
-    return tema !== undefined && this.foro.puedeModificar(tema);
+    return tema !== null && this.foro.puedeModificar(tema);
   });
   protected readonly errorGeneral = signal<string | null>(null);
+  protected readonly guardando = signal(false);
 
   private cargado = false;
 
@@ -44,15 +53,15 @@ export class TemaForm {
     // Rellena el formulario una sola vez con el tema a modificar o con la categoría sugerida.
     effect(() => {
       if (this.cargado) return;
-      const tema = this.tema();
       if (this.esEdicion()) {
-        if (tema) {
-          this.form.setValue({ categoriaId: tema.categoriaId, titulo: tema.titulo, contenido: tema.contenido });
-        }
-      } else if (this.foro.categoria(this.categoria())) {
-        this.form.controls.categoriaId.setValue(this.categoria());
+        const tema = this.tema();
+        if (!tema) return;
+        this.form.setValue({ categoriaId: tema.categoriaId, titulo: tema.titulo, contenido: tema.contenido });
+        this.cargado = true;
+      } else if (this.foro.categoriasCargadas()) {
+        if (this.foro.categoria(this.categoria())) this.form.controls.categoriaId.setValue(this.categoria());
+        this.cargado = true;
       }
-      this.cargado = true;
     });
   }
 
@@ -64,19 +73,23 @@ export class TemaForm {
     return this.form.controls[campo].value.trim().length;
   }
 
-  protected guardar(): void {
+  /** POST /api/temas o PUT /api/temas/{id} en ms-foro. */
+  protected async guardar(): Promise<void> {
     this.errorGeneral.set(null);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
     const datos = this.form.getRawValue();
+    this.guardando.set(true);
     try {
-      const tema = this.esEdicion() ? this.foro.modificarTema(this.id(), datos) : this.foro.publicarTema(datos);
+      const tema = this.esEdicion() ? await this.foro.modificarTema(this.id(), datos) : await this.foro.publicarTema(datos);
       this.interfaz.exito(this.esEdicion() ? 'Los cambios quedaron guardados.' : 'Tu tema quedó publicado.');
-      this.router.navigate(['/temas', tema.id]);
+      void this.router.navigate(['/temas', tema.id]);
     } catch (e) {
       this.errorGeneral.set(mensajeDe(e));
+    } finally {
+      this.guardando.set(false);
     }
   }
 }

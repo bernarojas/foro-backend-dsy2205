@@ -41,6 +41,7 @@ export class Registro {
 
   protected readonly errorGeneral = signal<string | null>(null);
   protected readonly verClave = signal(false);
+  protected readonly enviando = signal(false);
 
   constructor() {
     // Si cambia la contraseña, se vuelve a revisar que la confirmación coincida.
@@ -53,20 +54,24 @@ export class Registro {
     return mensajeDeError(this.form.controls[campo]);
   }
 
-  protected registrar(): void {
+  /** POST /api/usuarios y luego POST /api/auth/login, para entrar de inmediato. */
+  protected async registrar(): Promise<void> {
     this.errorGeneral.set(null);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
     const { nombre, email, password } = this.form.getRawValue();
+    this.enviando.set(true);
     try {
-      const usuario = this.usuarios.registrar({ nombre, email, password });
-      this.auth.abrirSesion(usuario.id);
+      await this.usuarios.registrar({ nombre, email, password });
+      const usuario = await this.auth.iniciarSesion(email, password);
       this.interfaz.exito(`¡Te damos la bienvenida a Tertulia, ${usuario.nombre}!`);
-      this.router.navigate(['/']);
+      void this.router.navigate(['/']);
     } catch (e) {
       this.errorGeneral.set(mensajeDe(e));
+    } finally {
+      this.enviando.set(false);
     }
   }
 }

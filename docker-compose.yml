@@ -76,8 +76,8 @@ services:
       oracle:
         condition: service_healthy
 
-  # FrontEnd Angular servido con nginx. En esta entrega funciona por separado del BackEnd:
-  # maneja la información con arreglos, sin llamar a los microservicios.
+  # FrontEnd Angular servido con nginx. Toda su información viene de los microservicios:
+  # nginx reenvía /servicios/<microservicio>/ a cada contenedor (ver frontend/nginx.conf).
   frontend:
     profiles: ["apps"]
     build: ./frontend

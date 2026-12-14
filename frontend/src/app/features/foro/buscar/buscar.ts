@@ -1,11 +1,11 @@
-import { Component, computed, effect, inject, input, numberAttribute } from '@angular/core';
+import { Component, computed, effect, inject, input, numberAttribute, resource } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { merge } from 'rxjs';
-import { ForoService, OrdenTemas } from '../../../core/services/foro.service';
-import { UsuarioService } from '../../../core/services/usuario.service';
+import { ForoService, OrdenTemas, ordenar } from '../../../core/services/foro.service';
 import { largo, mensajeDeError } from '../../../core/validators/validadores';
+import { Cargando, ErrorCarga } from '../../../shared/compartidos';
 import { ListaTemas } from '../../../shared/lista-temas';
 
 const ORDENES: OrdenTemas[] = ['recientes', 'actividad', 'comentados', 'antiguos'];
@@ -16,12 +16,11 @@ const ORDENES: OrdenTemas[] = ['recientes', 'actividad', 'comentados', 'antiguos
  */
 @Component({
   selector: 'app-buscar',
-  imports: [ReactiveFormsModule, RouterLink, ListaTemas],
+  imports: [ReactiveFormsModule, RouterLink, ListaTemas, Cargando, ErrorCarga],
   templateUrl: './buscar.html',
 })
 export class Buscar {
   protected readonly foro = inject(ForoService);
-  private readonly usuarios = inject(UsuarioService);
   private readonly router = inject(Router);
   private readonly fb = inject(NonNullableFormBuilder);
 
@@ -40,16 +39,27 @@ export class Buscar {
     orden: ['recientes' as OrdenTemas],
   });
 
+  /** Todos los temas publicados (GET /api/temas): de ahí salen los autores del filtro. */
+  private readonly todos = resource({
+    params: () => ({ cambios: this.foro.cambios() }),
+    loader: () => this.foro.buscar(),
+  });
+
   /** Solo quienes han publicado al menos un tema aparecen en el filtro de autor. */
-  protected readonly autores = computed(() =>
-    this.usuarios
-      .listado()
-      .filter((u) => this.foro.temasPublicados().some((t) => t.autorId === u.id))
-      .sort((a, b) => a.nombre.localeCompare(b.nombre)),
-  );
+  protected readonly autores = computed(() => {
+    const temas = this.todos.hasValue() ? this.todos.value() : [];
+    const porId = new Map(temas.map((t) => [t.autorId, t.autorNombre]));
+    return [...porId].map(([id, nombre]) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  });
+
+  /** GET /api/temas?texto=&categoriaId=&autorId= (ms-foro hace la búsqueda; el orden se aplica aquí). */
+  protected readonly busqueda = resource({
+    params: () => ({ texto: this.q(), categoriaId: this.categoria(), autorId: this.autor(), cambios: this.foro.cambios() }),
+    loader: ({ params }) => this.foro.buscar(params),
+  });
 
   protected readonly resultados = computed(() =>
-    this.foro.buscar({ texto: this.q(), categoriaId: this.categoria(), autorId: this.autor(), orden: this.orden() }),
+    this.busqueda.hasValue() ? ordenar(this.busqueda.value(), this.orden()) : [],
   );
 
   protected readonly hayFiltros = computed(() => this.q() !== '' || this.categoria() > 0 || this.autor() > 0);
@@ -80,7 +90,7 @@ export class Buscar {
       return;
     }
     const { texto, categoriaId, autorId, orden } = this.form.getRawValue();
-    this.router.navigate(['/buscar'], {
+    void this.router.navigate(['/buscar'], {
       queryParams: {
         q: texto.trim() || null,
         categoria: Number(categoriaId) || null,
@@ -92,6 +102,6 @@ export class Buscar {
 
   protected limpiar(): void {
     this.form.reset();
-    this.router.navigate(['/buscar']);
+    void this.router.navigate(['/buscar']);
   }
 }

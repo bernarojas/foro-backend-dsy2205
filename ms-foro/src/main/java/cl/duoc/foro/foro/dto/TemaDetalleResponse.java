@@ -6,7 +6,10 @@ import java.util.List;
 import cl.duoc.foro.foro.model.EstadoPublicacion;
 import cl.duoc.foro.foro.model.Tema;
 
-/** Un tema completo, con sus comentarios en orden de llegada. */
+/**
+ * Un tema completo, con sus comentarios en orden de llegada.
+ * cantidadComentarios cuenta solo los publicados (la moderación y el autor pueden ver también los baneados).
+ */
 public record TemaDetalleResponse(
         Long id,
         String titulo,
@@ -26,6 +29,6 @@ public record TemaDetalleResponse(
                 t.getCategoria().getId(), t.getCategoria().getNombre(),
                 t.getAutorId(), t.getAutorNombre(), t.getEstado(),
                 t.getFechaCreacion(), t.getFechaActualizacion(),
-                comentarios.size(), comentarios);
+                (int) comentarios.stream().filter(c -> c.estado() == EstadoPublicacion.PUBLICADO).count(), comentarios);
     }
 }

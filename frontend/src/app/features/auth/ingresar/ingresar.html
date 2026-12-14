@@ -53,7 +53,13 @@
                   <a class="small" routerLink="/recuperar">¿Olvidaste tu contraseña?</a>
                 </div>
 
-                <button type="submit" class="btn btn-primary w-100 btn-lg"><i class="bi bi-box-arrow-in-right"></i> Ingresar</button>
+                <button type="submit" class="btn btn-primary w-100 btn-lg" [disabled]="enviando()">
+                  @if (enviando()) {
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Validando con ms-usuarios…
+                  } @else {
+                    <i class="bi bi-box-arrow-in-right"></i> Ingresar
+                  }
+                </button>
               </form>
 
               <div class="cuentas-demo mt-4">

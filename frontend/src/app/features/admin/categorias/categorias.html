@@ -88,7 +88,7 @@
             </div>
 
             <div class="d-flex flex-column flex-sm-row gap-2">
-              <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> {{ editando() === 0 ? 'Crear categoría' : 'Guardar cambios' }}</button>
+              <button type="submit" class="btn btn-primary" [disabled]="enviando()"><i class="bi bi-check-lg"></i> {{ editando() === 0 ? 'Crear categoría' : 'Guardar cambios' }}</button>
               <button type="button" class="btn btn-outline-secondary" (click)="cerrar()">Cancelar</button>
             </div>
           </form>
@@ -99,6 +99,11 @@
     <!-- Lista -->
     <div class="col-12" [class.col-lg-7]="editando() !== null">
       <div class="tarjeta">
+        @if (foro.errorCategorias(); as mensaje) {
+          <div class="alert alert-warning m-3" role="alert"><i class="bi bi-plug-fill"></i> {{ mensaje }}</div>
+        } @else if (!foro.categoriasCargadas()) {
+          <app-cargando texto="Consultando las categorías a ms-foro…" />
+        }
         <div class="table-responsive">
           <table class="table tabla tabla-apilable">
             <thead>
@@ -129,7 +134,7 @@
                       <i class="bi bi-pencil"></i>
                     </button>
                     <button type="button" class="btn btn-sm btn-icono btn-outline-danger ms-1" title="Eliminar"
-                            [attr.aria-label]="'Eliminar ' + categoria.nombre" (click)="eliminar(categoria)">
+                            [attr.aria-label]="'Eliminar ' + categoria.nombre" [disabled]="enviando()" (click)="eliminar(categoria)">
                       <i class="bi bi-trash"></i>
                     </button>
                   </td>

@@ -1,5 +1,5 @@
-import { Component, Pipe, PipeTransform, computed, effect, inject, input, signal } from '@angular/core';
-import { NombreRol } from '../core/models/modelos';
+import { Component, Pipe, PipeTransform, computed, effect, inject, input, output, signal } from '@angular/core';
+import { NombreRol, mensajeDe } from '../core/models/modelos';
 import { InterfazService } from '../core/services/interfaz.service';
 import { REQUISITOS_CLAVE } from '../core/validators/validadores';
 
@@ -59,9 +59,48 @@ export class Avatar {
 })
 export class EtiquetaRol {
   readonly rol = input.required<NombreRol>();
-  protected readonly nombre = computed(
-    () => ({ ADMINISTRADOR: 'Administrador', MODERADOR: 'Moderador', USUARIO: 'Usuario' })[this.rol()],
-  );
+  protected readonly nombre = computed(() => {
+    const nombres: Record<string, string> = { ADMINISTRADOR: 'Administrador', MODERADOR: 'Moderador', USUARIO: 'Usuario' };
+    // Un rol creado por el administrador (POST /api/roles) se muestra con su propio nombre.
+    return nombres[this.rol()] ?? this.rol().charAt(0) + this.rol().slice(1).toLowerCase().replaceAll('_', ' ');
+  });
+}
+
+// ------------------------------------------------------------------ Carga y errores de los microservicios
+
+/** Indicador mientras se espera la respuesta de un microservicio. */
+@Component({
+  selector: 'app-cargando',
+  template: `
+    <div class="cargando" role="status" aria-live="polite">
+      <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+      <span>{{ texto() }}</span>
+    </div>
+  `,
+})
+export class Cargando {
+  readonly texto = input('Cargando…');
+}
+
+/** Aviso cuando un microservicio no respondió o devolvió un error, con un botón para reintentar. */
+@Component({
+  selector: 'app-error-carga',
+  template: `
+    <div class="alert alert-warning d-flex flex-column flex-sm-row align-items-sm-center gap-2 mb-0" role="alert">
+      <div class="flex-grow-1">
+        <i class="bi bi-plug-fill"></i> <strong>No se pudo cargar esta información.</strong>
+        <div class="small">{{ mensaje() }}</div>
+      </div>
+      <button type="button" class="btn btn-sm btn-outline-dark flex-shrink-0" (click)="reintentar.emit()">
+        <i class="bi bi-arrow-clockwise"></i> Reintentar
+      </button>
+    </div>
+  `,
+})
+export class ErrorCarga {
+  readonly error = input<unknown>();
+  readonly reintentar = output<void>();
+  protected readonly mensaje = computed(() => mensajeDe(this.error()));
 }
 
 // ------------------------------------------------------------------ Requisitos de la contraseña

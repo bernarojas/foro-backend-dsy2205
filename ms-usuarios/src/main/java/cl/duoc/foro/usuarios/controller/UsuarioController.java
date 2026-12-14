@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import cl.duoc.foro.usuarios.dto.PerfilPublicoResponse;
 import cl.duoc.foro.usuarios.dto.ResumenRolResponse;
 import cl.duoc.foro.usuarios.dto.UsuarioActualizarRequest;
 import cl.duoc.foro.usuarios.dto.UsuarioCrearRequest;
@@ -42,6 +43,12 @@ public class UsuarioController {
                                         @RequestParam(required = false) EstadoUsuario estado,
                                         UsuarioSesion sesion) {
         return service.listar(texto, rol, estado, sesion);
+    }
+
+    /** GET /api/usuarios/perfiles?ids=1,2,3   (público) nombre, rol, biografía y color de cada cuenta */
+    @GetMapping("/perfiles")
+    public List<PerfilPublicoResponse> perfiles(@RequestParam(required = false) List<Long> ids) {
+        return service.perfiles(ids);
     }
 
     /** GET /api/usuarios/resumen-roles   (ADMINISTRADOR o MODERADOR) */
