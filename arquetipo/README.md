@@ -8,18 +8,27 @@ Lo generado compila y arranca tal cual:
 
 ```
 <artifactId>/
-├── pom.xml                      # Spring Boot 3.3, Java 21, JPA, Validation, Oracle, JWT
+├── pom.xml                      # Spring Boot 3.3, Java 21, JPA, Validation, Oracle, JWT, JaCoCo, SonarQube
 ├── Dockerfile · .dockerignore
-└── src/main/
-    ├── resources/application.properties   # puerto, Oracle y JWT por variables de entorno
-    └── java/<package>/
-        ├── <Clase>Application.java
-        ├── config/WebConfig.java          # interceptor, sesión en los controladores y CORS
-        ├── controller/EstadoController.java   # GET /api/estado
-        ├── security/                      # valida el token que emite ms-usuarios
-        ├── exception/                     # errores como JSON con su código HTTP
-        ├── model/ · repository/ · service/ · dto/   # vacías, con un package-info.java que dice qué va
+├── src/main/
+│   ├── resources/application.properties   # puerto, Oracle y JWT por variables de entorno
+│   └── java/<package>/
+│       ├── <Clase>Application.java
+│       ├── config/WebConfig.java          # interceptor, sesión en los controladores y CORS
+│       ├── controller/EstadoController.java   # GET /api/estado
+│       ├── security/                      # valida el token que emite ms-usuarios
+│       ├── exception/                     # errores como JSON con su código HTTP
+│       ├── model/ · repository/ · service/ · dto/   # vacías, con un package-info.java que dice qué va
+└── src/test/java/<package>/       # pruebas unitarias de ejemplo (JUnit 5, Mockito, MockMvc)
+    ├── Datos.java                         # sesiones de cada rol y tokens firmados para las pruebas
+    ├── security/SeguridadTest.java        # token, interceptor y usuario de la sesión
+    ├── exception/GlobalExceptionHandlerTest.java
+    └── controller/EstadoControllerTest.java   # modelo de prueba de un controlador con MockMvc
 ```
+
+`mvnw verify` en el microservicio generado ejecuta las pruebas y falla si la cobertura de líneas
+(JaCoCo) queda bajo el 80 %; recién generado tiene 100 %. Las pruebas de los tres microservicios del
+foro siguen este mismo modelo.
 
 ## Propiedades
 

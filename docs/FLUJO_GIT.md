@@ -38,6 +38,12 @@ Semana 8 (entrega final):
 | `feature/correcciones-sonarqube` | Corrige los 14 avisos del primer análisis de SonarQube (navegaciones sin `void` y cargas dentro de constructores) |
 | `feature/documentacion-sumativa3` | Resultados de SonarQube y capturas en el README, y el guion del video final |
 
+Semana 9 (evaluación final transversal):
+
+| Rama | Para qué |
+|---|---|
+| `feature/pruebas-backend` | Pruebas unitarias de los tres microservicios (JUnit 5, Mockito y MockMvc), cobertura con JaCoCo sobre el 80 % y configuración de SonarQube; el arquetipo genera ahora los microservicios con pruebas de ejemplo y JaCoCo |
+
 Cada rama `feature/*` sale de `develop` y vuelve a ella con un *merge* (o un Pull Request en GitHub).
 Al terminar, `develop` se une a `main` y se etiqueta la entrega.
 
