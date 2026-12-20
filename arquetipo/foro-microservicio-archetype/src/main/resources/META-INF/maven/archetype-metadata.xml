@@ -31,6 +31,13 @@
                 <include>**/*.java</include>
             </includes>
         </fileSet>
+        <!-- Pruebas unitarias de ejemplo (seguridad, errores y un controlador con MockMvc) -->
+        <fileSet filtered="true" packaged="true" encoding="UTF-8">
+            <directory>src/test/java</directory>
+            <includes>
+                <include>**/*.java</include>
+            </includes>
+        </fileSet>
         <!-- application.properties: se filtra (nombre del servicio y puerto) -->
         <fileSet filtered="true" encoding="UTF-8">
             <directory>src/main/resources</directory>

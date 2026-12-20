@@ -457,6 +457,62 @@ Todos los errores salen en JSON con la misma forma:
 | 404 | No existe |
 | 409 | Conflicto: correo o nombre repetido, rol o categoría en uso, último administrador, publicación ya baneada o ya publicada |
 
+### Pruebas unitarias del BackEnd y SonarQube
+
+Cada microservicio tiene sus pruebas unitarias con **JUnit 5, Mockito y MockMvc** en `src/test/java`,
+y la cobertura la mide **JaCoCo**. No necesitan la base de datos: los repositorios se simulan con
+Mockito y los controladores se prueban con `@WebMvcTest`, enviando un token JWT real.
+
+| Qué se prueba | Cómo |
+|---|---|
+| Reglas de negocio (`service`) | Servicios con los repositorios simulados: permisos por rol, conflictos (409), no encontrados (404), lo que se guarda (`ArgumentCaptor`) |
+| Endpoints (`controller`) | MockMvc: ruta, JSON de respuesta, código HTTP, `Location` al crear, validaciones con `$.campos` |
+| Seguridad (`security`) | Token válido, vencido, firmado con otra clave o mal formado; interceptor y usuario de la sesión |
+| Errores (`exception`) | Todas las respuestas de `GlobalExceptionHandler`: 400, 401, 403, 404, 405, 409 y 500 |
+| Patrón Strategy (ms-moderacion) | Cada estrategia por separado y `ModeracionService` eligiendo la del tipo |
+
+Desde la carpeta de cada microservicio:
+
+```powershell
+.\mvnw.cmd verify
+```
+
+Ejecuta las pruebas, deja el informe de cobertura en `target/site/jacoco/index.html` (y el XML que lee
+SonarQube) y **falla si la cobertura de líneas queda bajo el 80 %**. Resultado:
+
+| Microservicio | Pruebas | Líneas | Ramas |
+|---|---|---|---|
+| ms-usuarios | 142 | 100 % | 100 % |
+| ms-foro | 133 | 100 % | 100 % |
+| ms-moderacion | 52 | 99,6 % | 100 % |
+| **Total** | **327** | | |
+
+La clase `*Application` (solo arranca Spring y necesita Oracle) queda fuera de la medición.
+
+**Análisis en SonarQube** (el mismo SonarQube instalado en el equipo que usa el FrontEnd). Cada `pom.xml`
+ya trae la dirección y la clave del proyecto (`foro-ms-usuarios`, `foro-ms-foro`, `foro-ms-moderacion`):
+
+1. Iniciar SonarQube y entrar a http://localhost:9000.
+2. Generar un token de tipo *Global Analysis Token* (*My Account → Security → Generate Tokens*).
+   Con ese tipo de token, el primer análisis crea solo el proyecto.
+3. En cada microservicio:
+
+   ```powershell
+   $env:SONAR_TOKEN = "el-token-generado"
+   .\mvnw.cmd verify sonar:sonar
+   ```
+
+Resultado del análisis (SonarQube Community Build 26.12, el mismo del FrontEnd):
+
+| Proyecto | Quality gate | Cobertura | Bugs | Vulnerabilidades | Code smells | Security hotspots | Duplicación |
+|---|---|---|---|---|---|---|---|
+| Tertulia - ms-usuarios | **Aprobado** | **100 %** | 0 (A) | 0 (A) | 0 (A) | 0 | 0,0 % |
+| Tertulia - ms-foro | **Aprobado** | **100 %** | 0 (A) | 0 (A) | 0 (A) | 0 | 0,9 % |
+| Tertulia - ms-moderacion | **Aprobado** | **99,6 %** | 0 (A) | 0 (A) | 0 (A) | 0 | 0,0 % |
+| Tertulia - FrontEnd Angular | **Aprobado** | **98,9 %** | 0 (A) | 0 (A) | 0 (A) | 0 | 0,0 % |
+
+Los cuatro proyectos quedan juntos en la página *Projects* de SonarQube.
+
 ### Pruebas con Postman
 
 1. Importar `postman/Foro-DSY2205.postman_collection.json`.
