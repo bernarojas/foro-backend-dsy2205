@@ -3,6 +3,10 @@ target/
 *.class
 *.log
 
+# Archivos de trabajo del análisis de SonarQube
+.sonar/
+.scannerwork/
+
 # IDE
 .idea/
 *.iml

@@ -493,14 +493,25 @@ La clase `*Application` (solo arranca Spring y necesita Oracle) queda fuera de l
 ya trae la dirección y la clave del proyecto (`foro-ms-usuarios`, `foro-ms-foro`, `foro-ms-moderacion`):
 
 1. Iniciar SonarQube y entrar a http://localhost:9000.
-2. Crear los tres proyectos de forma local con esas claves y generar un token
-   (*My Account → Security → Generate Token*).
+2. Generar un token de tipo *Global Analysis Token* (*My Account → Security → Generate Tokens*).
+   Con ese tipo de token, el primer análisis crea solo el proyecto.
 3. En cada microservicio:
 
    ```powershell
    $env:SONAR_TOKEN = "el-token-generado"
    .\mvnw.cmd verify sonar:sonar
    ```
+
+Resultado del análisis (SonarQube Community Build 26.12, el mismo del FrontEnd):
+
+| Proyecto | Quality gate | Cobertura | Bugs | Vulnerabilidades | Code smells | Security hotspots | Duplicación |
+|---|---|---|---|---|---|---|---|
+| Tertulia - ms-usuarios | **Aprobado** | **100 %** | 0 (A) | 0 (A) | 0 (A) | 0 | 0,0 % |
+| Tertulia - ms-foro | **Aprobado** | **100 %** | 0 (A) | 0 (A) | 0 (A) | 0 | 0,9 % |
+| Tertulia - ms-moderacion | **Aprobado** | **99,6 %** | 0 (A) | 0 (A) | 0 (A) | 0 | 0,0 % |
+| Tertulia - FrontEnd Angular | **Aprobado** | **98,9 %** | 0 (A) | 0 (A) | 0 (A) | 0 | 0,0 % |
+
+Los cuatro proyectos quedan juntos en la página *Projects* de SonarQube.
 
 ### Pruebas con Postman
 
